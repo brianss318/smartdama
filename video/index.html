@@ -6,7 +6,7 @@
 <meta name="format-detection" content="telephone=no">
 <meta name="robots" content="noindex">
 <title>SmartDama video</title>
-<!-- The video page (page build 29, question 51). SmartDama's dashboard opens it with its tries in
+<!-- The video page (page build 30, question 51). SmartDama's dashboard opens it with its tries in
      the link (after the #, so they never leave the phone). It's on HTTPS so it can offer the phone's share
      sheet: Save Video, TikTok, Messages. The video is made here, on the phone, with video_core.js. -->
 <style>
@@ -38,8 +38,6 @@ input[type=file]{display:none}
 .vd-say{text-align:center;min-height:56px}.vd-say b{display:block;font-size:26px;font-weight:900;line-height:1.1}.vd-say span{display:block;font-size:15px;margin-top:5px;opacity:.92}
 .vd-list{list-style:none;margin:10px 0 0;padding:0;max-height:18vh;overflow-y:auto}
 .vd-list li{display:flex;gap:10px;align-items:baseline;padding:5px 2px;border-bottom:1px solid rgba(255,255,255,.18);font-size:15px}.vd-list li span{opacity:.75;font-variant-numeric:tabular-nums;min-width:38px}
-.vd-nudge{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px;font-size:14px}
-.vd-nudge button{border:0;border-radius:10px;padding:7px 12px;background:rgba(255,255,255,.18);color:#fff;font-weight:800}
 .vd-note{text-align:center;font-size:13px;opacity:.85;margin:10px 0 0;min-height:18px}
 .vd-g{width:19px;height:19px;flex:none}
 .vd-path{display:inline-flex;align-items:center;gap:6px;font-size:15px;font-weight:800;opacity:1}.vd-path b{opacity:.6}.vd-path .vd-g{width:17px;height:17px}
@@ -60,7 +58,6 @@ input[type=file]{display:none}
    <div class="vd-say" aria-live="polite"><b id="vd-w"></b><span id="vd-d"></span></div>
    <div class="vd-prog" id="vd-prog" hidden><i></i></div>
    <ul class="vd-list" id="vd-list"></ul>
-   <div class="vd-nudge" id="vd-nudge" hidden><button id="vd-e">Earlier</button><span id="vd-off"></span><button id="vd-l">Later</button></div>
    <div class="al-act" id="vd-act"></div>
    <p class="vd-note" id="vd-note"></p>
   </div>
@@ -75,7 +72,8 @@ function store(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
 const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform=='MacIntel'&&navigator.maxTouchPoints>1);
 // ---- the tries, from the link: {off: Ishi's ms minus this phone's, until: Ishi's ms when the link was made,
-// ret: the dashboard, A: [t, k, peak g x10, title, sub, air ms, turns/s x100, steps, id]}
+// ret: the dashboard, rt: 1 when the dashboard brings a kept clip back (below), A: [t, k, peak g x10, title, sub,
+// air ms, turns/s x100, steps, id]}; then &r=1 when the dashboard sent this page back for a clip it kept
 let DATA=null;
 async function vdUnpack(s){
  const pre=s[0],b64=s.slice(1).replace(/-/g,'+').replace(/_/g,'/'),bin=atob(b64+'==='.slice((b64.length+3)%4)),u=new Uint8Array(bin.length);
@@ -90,16 +88,41 @@ async function vdData(){
  D.items=D.A.map(r=>({t:r[0],k:r[1],pg:r[2]/10,title:r[3],sub:r[4],air:r[5],sp:r[6]/100,stp:r[7]||[],id:r[8]}));
  return D;
 }
+// ---- a clip filmed after the dashboard made the link: its tries aren't in it. The clip waits in this phone's
+// storage for this page (IndexedDB) while the dashboard (ret, with #vd-again) gets the rest of Ishi's tries and
+// opens this page again with them and &r=1; then the clip is picked up here and goes on, without a second pick.
+// With no such storage, a dashboard that doesn't bring clips back (no rt), or for the clip just picked up, it says
+// what happened instead.
+const VDK={
+ db(){return new Promise((res,rej)=>{const r=indexedDB.open('smartdama-video',1);r.onupgradeneeded=()=>r.result.createObjectStore('clip');
+  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})},
+ async run(mode,v){const db=await VDK.db();try{return await new Promise((res,rej)=>{const tx=db.transaction('clip',mode),o=tx.objectStore('clip');let out;
+  if(mode==='readonly'){const g=o.get('c');g.onsuccess=()=>{out=g.result}}else if(v)o.put(v,'c');else o.delete('c');
+  tx.oncomplete=()=>res(out);tx.onerror=tx.onabort=()=>rej(tx.error||new Error('abort'))})}finally{db.close()}},
+ keep:f=>VDK.run('readwrite',{b:f,name:f.name,type:f.type,lm:f.lastModified}),
+ async take(){const c=await VDK.run('readonly');if(!c||!c.b)return null;
+  const b=c.b.size<=200e6?await c.b.arrayBuffer():c.b;                // in memory, as a picked clip is (up to 200 MB)
+  await VDK.run('readwrite',null).catch(()=>{});
+  return new File([b],c.name||'clip.mov',{type:c.type||c.b.type||'video/quicktime',lastModified:c.lm||Date.now()})},
+ drop:()=>VDK.run('readwrite',null).catch(()=>{})
+};
+let BACK=null;                                       // the clip the dashboard sent this page back for
+const vdNewer=(B,dur)=>!!(DATA&&B!=null&&B+dur*1000>DATA.until+3000);
 const VDH={demo:false,ready:async()=>{},demoItems:()=>[],steps:null,
  off:()=>DATA&&DATA.off!=null?{d:DATA.off,fresh:!!DATA.fresh}:null,
  items:()=>DATA?DATA.items:[],
- // a clip filmed after the dashboard made the link: its tries aren't in it
- noneWhy:(B0,dur)=>DATA&&B0!=null&&B0+dur*1000>DATA.until+3000?['This clip is newer than these tries','Tap Make a video in SmartDama again.']:null,
+ async again(f,B,dur){
+  if(!vdNewer(B,dur)||!DATA.ret||!DATA.rt||f===BACK||!window.indexedDB)return false;
+  vdSay('Getting your tries…','');
+  try{await VDK.keep(f)}catch(e){return false}
+  location.replace(DATA.ret+'#vd-again');return true},
+ noneWhy:(B0,dur)=>vdNewer(B0,dur)?['This clip is newer than these tries','Tries up to '+vdWhen(DATA.until-(DATA.off||0))+' · filmed at '+vdWhen(B0-(DATA.off||0))]:null,
  close:()=>history.back()};
 // video_core.js -- video mode's own code (page build 28, question 51; shared from page build 29), put into
 // dashboard.html and into the video page (video_page.html) by make_web.py. The page that hosts it supplies
 // VDH: demo (a preview), ready(), off() ({d: Ishi's ms minus this phone's, fresh}), items(), demoItems(),
-// steps(items) (or null), noneWhy(B0, dur) (or null), close() (or null); and $, esc, now, store, load, IOS.
+// steps(items) (or null), noneWhy(B0, dur) (or null), again(f, B, dur) (or null: true when it has kept a clip
+// that's newer than its tries and is off to fetch the rest), close() (or null); and $, esc, now, store, load, IOS.
 // ================================================================ video mode (page build 28, question 51)
 // Video mode: a clip with each attempt's stats drawn over it, saved to the phone, ready to share.
 // A page on plain HTTP gets no live camera, so the phone's camera app
@@ -171,10 +194,12 @@ function vdOnsets(x,sr){
  return out;
 }
 // The clip's place: B, Ishi's ms at its first frame. Each landing's hit (an attempt's time) should fall on
-// a landing sound. Every pairing of an attempt with a sound proposes a B (within `span` of the clock's B0;
-// any B when span is Infinity); the one that puts the most attempts on sounds (within 60 ms) wins, then
-// the median of its pairs sets it. atts: sorted by time.
-function vdAlign(atts,ons,B0,dur,span){
+// a landing sound. Every pairing of an attempt with a sound proposes a B (from `lo` before the clock's B0 to
+// `hi` after it, hi = lo if not given; any B when lo is Infinity); the one that puts the most attempts on
+// sounds (within 60 ms) wins, then the median of its pairs sets it. s2: the best score elsewhere (more than
+// 250 ms from it). atts: sorted by time.
+function vdAlign(atts,ons,B0,dur,lo,hi){
+ if(hi==null)hi=lo;
  if(!atts.length||!ons.length)return null;
  const ot=ons.map(o=>o.t*1000),T=atts.map(a=>a.t),TOL=60,D=dur*1000;
  const wt=a=>a.k==2?.3:a.pg>=8?1:.7;                  // a miss's time is the string's end: often no sound
@@ -183,9 +208,9 @@ function vdAlign(atts,ons,B0,dur,span){
  const pairs=B=>{const P=[];for(let i=lb(T,B-200);i<T.length&&T[i]<=B+D+200;i++){const[j,d]=near(T[i]-B);if(d<=TOL)P.push([i,j,d])}return P};
  const score=B=>{let s=0;const P=pairs(B);for(const[i,j,d]of P)s+=wt(atts[i])*Math.min(ons[j].a,3)/3*(1-d/TOL*.5);return{s,n:P.length}};
  let best=null;const top=[];                         // the 32 best, for the runner-up's score
- const i0=span===Infinity?0:lb(T,B0-span-200),i1=span===Infinity?T.length:lb(T,B0+span+D+200);
+ const i0=lo===Infinity?0:lb(T,B0-lo-200),i1=hi===Infinity?T.length:lb(T,B0+hi+D+200);
  for(let i=i0;i<i1;i++)for(let j=0;j<ot.length;j++){
-  const B=T[i]-ot[j];if(span!==Infinity&&Math.abs(B-B0)>span)continue;
+  const B=T[i]-ot[j];if(B<B0-lo||B>B0+hi)continue;
   const r=score(B);if(!r.n)continue;r.B=B;
   if(!best||r.s>best.s+1e-9||(Math.abs(r.s-best.s)<=1e-9&&Math.abs(B-B0)<Math.abs(best.B-B0)))best=r;
   if(top.length<32||r.s>top[top.length-1].s){top.push(r);top.sort((x,y)=>y.s-x.s);if(top.length>32)top.pop()}
@@ -218,7 +243,7 @@ function vdPlan(items,B,dur){
   const n=P[i+1],next=n?(n.steps.length?n.steps[0].t:n.t):Infinity;
   p.end=Math.min(next-.08,p.t+2.6);return p});
 }
-const VD={f:null,url:'',dur:0,B:0,B0:null,by:'',plan:[],ons:[],atts:[],busy:false,stop:false,out:null,outUrl:'',ac:null,dest:null,nudge:0,tok:0};
+const VD={f:null,url:'',dur:0,B:0,B0:null,by:'',plan:[],ons:[],atts:[],busy:false,stop:false,out:null,outUrl:'',ac:null,dest:null,tok:0};
 function vdShow(p){for(const id of['vd-pick','vd-main'])$(id).hidden=id!=='vd-'+p}
 function vdSay(b,d){$('vd-w').textContent=b;$('vd-d').textContent=d||''}
 const VD_SHARE='<svg class="vd-g" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 9.5H7a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7.5a2 2 0 0 0-2-2h-1.5"/><path d="M12 14.5V3M8.4 6.4 12 2.8l3.6 3.6"/></svg>';
@@ -250,7 +275,7 @@ const vdClock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 async function vdGot(f){
  if(!f||VD.busy)return;
  const tok=++VD.tok;
- vdFree();VD.f=f;VD.nudge=0;VD.plan=[];$('vd-out').hidden=true;$('vd-cv').hidden=false;$('vd-list').innerHTML='';$('vd-nudge').hidden=true;$('vd-note').textContent='';
+ vdFree();VD.f=f;VD.plan=[];$('vd-out').hidden=true;$('vd-cv').hidden=false;$('vd-list').innerHTML='';$('vd-note').textContent='';
  vdShow('main');vdSay('Reading the clip…','');vdAct([]);
  const g=$('vd-cv').getContext('2d');$('vd-cv').width=VW;$('vd-cv').height=VH;g.fillStyle='#1a0d0a';g.fillRect(0,0,VW,VH);
  const v=$('vd-clip');VD.url=URL.createObjectURL(f);v.src=VD.url;v.muted=true;
@@ -271,19 +296,29 @@ async function vdGot(f){
  VD.ons=ons;
  const atts=(VDH.demo?VDH.demoItems(ons,VD.B0,VD.dur):VDH.items()).sort((x,y)=>x.t-y.t);
  VD.atts=atts;
- // the clip's place: by its landing sounds near the clock's guess (3 s; 10 s on an older measure of the
- // clocks); if that fails, any place within a quarter of an hour that puts three landings on sounds; then
- // anywhere in the history with four (a clip from Photos can carry its export's time). Else the clock alone.
+ // the clip's place, by its landing sounds. The clock's guess is good to 3 s (10 s on an older measure of the
+ // clocks), but a clip trimmed in Photos keeps its recording's date, so its first frame can be any time later:
+ // the search runs from the guess's tolerance before it to half an hour after. The place that puts clearly the
+ // most landings on sounds wins (3 or more, its score well over any other's); else the best near the guess,
+ // unless a much better one is later (a near one can be a coincidence of two sounds). If both fail, any place
+ // within a quarter of an hour with three, then anywhere in the history with four (a clip from Photos can
+ // carry its export's time). Else the clock alone.
  let al=null,by='clock';
  const Bg=VD.B0!=null?VD.B0:st?st.ms:null;
  if(Bg!=null&&ons.length){
-  const r=VD.B0!=null?vdAlign(atts,ons,Bg,VD.dur,off&&off.fresh?3000:10000):null;
-  if(r&&(r.n>=2||(r.n==1&&r.s>=.5&&r.s2<.6*r.s))){al=r;by='sound'}
-  if(!al){const w=vdAlign(atts,ons,Bg,VD.dur,15*60000);if(w&&w.n>=3&&w.s2<.7*w.s){al=w;by='sound'}}
-  if(!al){const w=vdAlign(atts,ons,Bg,VD.dur,Infinity);if(w&&w.n>=4&&w.s2<.6*w.s){al=w;by='sound'}}
+  if(VD.B0!=null){
+   const tol=off&&off.fresh?3000:10000,w=vdAlign(atts,ons,Bg,VD.dur,tol,30*60000),r=vdAlign(atts,ons,Bg,VD.dur,tol);
+   if(w&&w.n>=3&&w.s2<.7*w.s)al=w;
+   else if(r&&(r.n>=2||(r.n==1&&r.s>=.5&&r.s2<.6*r.s))&&!(w&&Math.abs(w.B-r.B)>250&&w.n>=r.n+2&&w.s>=1.5*r.s))al=r;
+  }
+  if(!al){const w=vdAlign(atts,ons,Bg,VD.dur,15*60000);if(w&&w.n>=3&&w.s2<.7*w.s)al=w}
+  if(!al){const w=vdAlign(atts,ons,Bg,VD.dur,Infinity);if(w&&w.n>=4&&w.s2<.6*w.s)al=w}
+  if(al)by='sound';
  }
  VD.B=al?al.B:VD.B0;VD.by=by;
  if(VD.B==null){vdSay('Ishi’s clock isn’t here yet','Open this page while Ishi is on, then try again.');vdAct([['Choose another clip',vdOpen]]);return}
+ // a clip newer than the tries here: the page that hosts this may keep it and come back with the rest
+ if(VDH.again){const go=await VDH.again(f,VD.B,VD.dur);if(go){VD.tok++;return}if(tok!==VD.tok)return}
  vdReplan();
  // the steps of the tries in it, for the cards that build up a trick (the dashboard asks Ishi for them)
  if(VDH.steps&&!VDH.demo){const ch=await VDH.steps(VD.plan.map(p=>p.a));if(tok!==VD.tok)return;if(ch)vdReplan()}
@@ -295,11 +330,8 @@ async function vdGot(f){
  vdReady();
 }
 function vdReplan(){
- VD.plan=vdPlan(VD.atts,VD.B-VD.nudge,VD.dur);             // nudge: how much later the cards come, ms
- const L=VD.plan,n=L.length,ok=L.filter(p=>p.ok).length;
- $('vd-list').innerHTML=L.map(p=>`<li><span>${vdClock(Math.max(0,p.t))}</span><b>${esc(p.T.title)}</b></li>`).join('');
- $('vd-nudge').hidden=!n||VD.by=='sound';
- $('vd-off').textContent=VD.nudge?(VD.nudge>0?'+':'−')+(Math.abs(VD.nudge)/1000).toFixed(1)+' s':'on time';
+ VD.plan=vdPlan(VD.atts,VD.B,VD.dur);
+ $('vd-list').innerHTML=VD.plan.map(p=>`<li><span>${vdClock(Math.max(0,p.t))}</span><b>${esc(p.T.title)}</b></li>`).join('');
 }
 function vdReady(){
  const L=VD.plan,n=L.length,ok=L.filter(p=>p.ok).length;
@@ -311,11 +343,9 @@ function vdReady(){
   vdAct([['Choose another clip',vdOpen]]);return;
  }
  vdSay(n+(n==1?' try':' tries')+' in this clip',ok+' landed');
- vdAct([['Make the video',vdMake],['Another clip',vdOpen,1]]);
+ vdAct([['Add the cards',vdMake],['Another clip',vdOpen,1]]);
  $('vd-note').textContent='';vdProg(null);
 }
-function vdNudge(ms){VD.nudge=Math.max(-3000,Math.min(3000,VD.nudge+ms));vdReplan();const v=$('vd-clip'),p=VD.plan[0];
- if(p){try{v.currentTime=Math.min(Math.max(p.t+.15,0),VD.dur-.05)}catch(e){}setTimeout(()=>vdDraw($('vd-cv').getContext('2d'),v.currentTime,true),250)}}
 
 // ---- drawing: the clip, filling 9:16 (a wide clip sits over a blurred copy of itself), then the overlay
 let vdBlur=null;
@@ -476,7 +506,7 @@ async function vdMake(){
   src.connect(dl);dl.connect(rg);rg.connect(dest);src.connect(ac.destination);src.connect(an);an.connect(g0);g0.connect(ac.destination);
   VD.ac=ac;VD.src=src;VD.dest=dest;VD.dl=dl;VD.rg=rg;VD.an=an}
   VD.ac.resume().catch(()=>{})}catch(e){}
- vdAct([['Stop',()=>{VD.stop=true},1]]);vdSay('Making the video…','');$('vd-note').textContent='';vdProg(0);
+ vdAct([['Stop',()=>{VD.stop=true},1]]);vdSay('Adding the cards…','');$('vd-note').textContent='';vdProg(0);
  $('vd-out').hidden=true;cv.hidden=false;
  try{
   await first;v.pause();
@@ -531,9 +561,13 @@ async function vdMake(){
  if(!DATA){$('vd-h').textContent='Open this from SmartDama';$('vd-libl').hidden=true;return}
  // back to the dashboard when it opened this page in its own tab (else the browser's own Done or Close)
  if(DATA.ret&&history.length>1&&document.referrer.startsWith(DATA.ret))$('vd-x').hidden=false;
+ if(!window.indexedDB)return;
+ if(!/[#&]r=1(&|$)/.test(location.hash)){VDK.drop();return}  // a clip left from a trip that didn't come back
+ try{history.replaceState(null,'',location.href.replace(/&r=1(?=&|$)/,''))}catch(e){}
+ let f=null;try{f=await VDK.take()}catch(e){}
+ if(f){BACK=f;vdGot(f)}
 })();
 $('vd-x').onclick=vdClose;
 $('vd-lib').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(f)vdGot(f)});
-$('vd-e').onclick=()=>vdNudge(-100);$('vd-l').onclick=()=>vdNudge(100);
 </script>
 </body></html>
