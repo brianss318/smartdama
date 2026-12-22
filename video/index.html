@@ -6,7 +6,7 @@
 <meta name="format-detection" content="telephone=no">
 <meta name="robots" content="noindex">
 <title>SmartDama video</title>
-<!-- The video page (page build 30, question 51). SmartDama's dashboard opens it with its tries in
+<!-- The video page (page build 32, question 51). SmartDama's dashboard opens it with its tries in
      the link (after the #, so they never leave the phone). It's on HTTPS so it can offer the phone's share
      sheet: Save Video, TikTok, Messages. The video is made here, on the phone, with video_core.js. -->
 <style>
@@ -38,6 +38,8 @@ input[type=file]{display:none}
 .vd-say{text-align:center;min-height:56px}.vd-say b{display:block;font-size:26px;font-weight:900;line-height:1.1}.vd-say span{display:block;font-size:15px;margin-top:5px;opacity:.92}
 .vd-list{list-style:none;margin:10px 0 0;padding:0;max-height:18vh;overflow-y:auto}
 .vd-list li{display:flex;gap:10px;align-items:baseline;padding:5px 2px;border-bottom:1px solid rgba(255,255,255,.18);font-size:15px}.vd-list li span{opacity:.75;font-variant-numeric:tabular-nums;min-width:38px}
+.vd-vm{width:15px;height:15px;margin-left:6px;vertical-align:-2px;opacity:.9}
+.vd-enh{display:flex;width:100%;max-width:460px;margin:8px auto 0;background:rgba(255,255,255,.18);color:#fff}
 .vd-note{text-align:center;font-size:13px;opacity:.85;margin:10px 0 0;min-height:18px}
 .vd-g{width:19px;height:19px;flex:none}
 .vd-path{display:inline-flex;align-items:center;gap:6px;font-size:15px;font-weight:800;opacity:1}.vd-path b{opacity:.6}.vd-path .vd-g{width:17px;height:17px}
@@ -59,6 +61,7 @@ input[type=file]{display:none}
    <div class="vd-prog" id="vd-prog" hidden><i></i></div>
    <ul class="vd-list" id="vd-list"></ul>
    <div class="al-act" id="vd-act"></div>
+   <button class="btn vd-enh" id="vd-enh" hidden><svg class="vd-g" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><rect x="2.5" y="6.5" width="13" height="11" rx="2.5"/><path d="M15.5 10.5l5-3v9l-5-3z"/></svg>Use video to enhance tracking</button>
    <p class="vd-note" id="vd-note"></p>
   </div>
  </div>
@@ -85,7 +88,8 @@ async function vdUnpack(s){
 async function vdData(){
  const m=location.hash.match(/[#&]d=([^&]+)/);if(!m)return null;
  const D=JSON.parse(await vdUnpack(m[1]));if(!D||D.v!==1||!Array.isArray(D.A))return null;
- D.items=D.A.map(r=>({t:r[0],k:r[1],pg:r[2]/10,title:r[3],sub:r[4],air:r[5],sp:r[6]/100,stp:r[7]||[],id:r[8]}));
+ D.items=D.A.map(r=>({t:r[0],k:r[1],pg:r[2]/10,title:r[3],sub:r[4],air:r[5],sp:r[6]/100,stp:r[7]||[],id:r[8],
+  cup:r[9]!=null?r[9]:-1,v:r[10]||0}));                // page build 55: its cup, and whether the video changed it
  return D;
 }
 // ---- a clip filmed after the dashboard made the link: its tries aren't in it. The clip waits in this phone's
@@ -117,7 +121,14 @@ const VDH={demo:false,ready:async()=>{},demoItems:()=>[],steps:null,
   try{await VDK.keep(f)}catch(e){return false}
   location.replace(DATA.ret+'#vd-again');return true},
  noneWhy:(B0,dur)=>vdNewer(B0,dur)?['This clip is newer than these tries','Tries up to '+vdWhen(DATA.until-(DATA.off||0))+' · filmed at '+vdWhen(B0-(DATA.off||0))]:null,
- close:()=>history.back()};
+ close:()=>history.back(),
+ // page build 55: what the video changed goes to Ishi through the dashboard: the clip waits here (as for #vd-again)
+ // while the dashboard sends the changes and reads them back, then opens this page again with them and &r=1
+ async amend(ch,f){
+  if(!DATA||!DATA.ret||!DATA.rt||!window.indexedDB||!f)return false;
+  try{await VDK.keep(f)}catch(e){return false}
+  location.replace(DATA.ret+'#vd-am='+ch.map(c=>c.id+':'+c.k+':'+c.cup).join(',')+(DATA.k?'&k='+DATA.k:''));
+  return 'away'}};
 // video_core.js -- video mode's own code (page build 28, question 51; shared from page build 29), put into
 // dashboard.html and into the video page (video_page.html) by make_web.py. The page that hosts it supplies
 // VDH: demo (a preview), ready(), off() ({d: Ishi's ms minus this phone's, fresh}), items(), demoItems(),
@@ -222,7 +233,8 @@ function vdAlign(atts,ons,B0,dur,lo,hi){
 }
 // What to draw, from the tries in the clip. An item (made by the page that hosts this code) is a try with its
 // words and earlier steps: {id, t: Ishi's ms of its landing, k (1 landed, 2 missed, 4 bounced out), pg (g),
-// air (ms), sp (turns a second), title, sub, stp: [[ms before the landing, word]]}.
+// air (ms), sp (turns a second), title, sub, stp: [[ms before the landing, word]], cup (page build 55: its cup, -1
+// none), v (1: the video changed it)}.
 function vdStats(k,air,sp,pg){                       // a card's numbers (a miss: its words alone)
  const st=[];if(k==2)return st;
  if(air>0)st.push([(air/1000).toFixed(2)+' s','in the air']);
@@ -243,7 +255,9 @@ function vdPlan(items,B,dur){
   const n=P[i+1],next=n?(n.steps.length?n.steps[0].t:n.t):Infinity;
   p.end=Math.min(next-.08,p.t+2.6);return p});
 }
-const VD={f:null,url:'',dur:0,B:0,B0:null,by:'',plan:[],ons:[],atts:[],busy:false,stop:false,out:null,outUrl:'',ac:null,dest:null,tok:0};
+const VD={f:null,url:'',dur:0,B:0,B0:null,by:'',al:null,plan:[],ons:[],atts:[],busy:false,stop:false,out:null,outUrl:'',ac:null,dest:null,tok:0,enh:false};
+// page build 55: a try the video changed (Use video to enhance tracking) carries this mark in the lists
+const VD_VMARK='<svg class="vd-vm" viewBox="0 0 24 24" role="img" aria-label="changed by the video"><title>Changed by the video</title><rect x="2.5" y="6.5" width="13" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 10.5l5-3v9l-5-3z" fill="currentColor"/></svg>';
 function vdShow(p){for(const id of['vd-pick','vd-main'])$(id).hidden=id!=='vd-'+p}
 function vdSay(b,d){$('vd-w').textContent=b;$('vd-d').textContent=d||''}
 const VD_SHARE='<svg class="vd-g" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 9.5H7a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7.5a2 2 0 0 0-2-2h-1.5"/><path d="M12 14.5V3M8.4 6.4 12 2.8l3.6 3.6"/></svg>';
@@ -275,7 +289,7 @@ const vdClock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 async function vdGot(f){
  if(!f||VD.busy)return;
  const tok=++VD.tok;
- vdFree();VD.f=f;VD.plan=[];$('vd-out').hidden=true;$('vd-cv').hidden=false;$('vd-list').innerHTML='';$('vd-note').textContent='';
+ vdFree();VD.f=f;VD.plan=[];VD.enh=false;if($('vd-enh'))$('vd-enh').hidden=true;$('vd-out').hidden=true;$('vd-cv').hidden=false;$('vd-list').innerHTML='';$('vd-note').textContent='';
  vdShow('main');vdSay('Reading the clip…','');vdAct([]);
  const g=$('vd-cv').getContext('2d');$('vd-cv').width=VW;$('vd-cv').height=VH;g.fillStyle='#1a0d0a';g.fillRect(0,0,VW,VH);
  const v=$('vd-clip');VD.url=URL.createObjectURL(f);v.src=VD.url;v.muted=true;
@@ -315,7 +329,7 @@ async function vdGot(f){
   if(!al){const w=vdAlign(atts,ons,Bg,VD.dur,Infinity);if(w&&w.n>=4&&w.s2<.6*w.s)al=w}
   if(al)by='sound';
  }
- VD.B=al?al.B:VD.B0;VD.by=by;
+ VD.B=al?al.B:VD.B0;VD.by=by;VD.al=al;
  if(VD.B==null){vdSay('Ishi’s clock isn’t here yet','Open this page while Ishi is on, then try again.');vdAct([['Choose another clip',vdOpen]]);return}
  // a clip newer than the tries here: the page that hosts this may keep it and come back with the rest
  if(VDH.again){const go=await VDH.again(f,VD.B,VD.dur);if(go){VD.tok++;return}if(tok!==VD.tok)return}
@@ -331,7 +345,7 @@ async function vdGot(f){
 }
 function vdReplan(){
  VD.plan=vdPlan(VD.atts,VD.B,VD.dur);
- $('vd-list').innerHTML=VD.plan.map(p=>`<li><span>${vdClock(Math.max(0,p.t))}</span><b>${esc(p.T.title)}</b></li>`).join('');
+ $('vd-list').innerHTML=VD.plan.map(p=>`<li><span>${vdClock(Math.max(0,p.t))}</span><b>${esc(p.T.title)}${p.a.v?VD_VMARK:''}</b></li>`).join('');
 }
 function vdReady(){
  const L=VD.plan,n=L.length,ok=L.filter(p=>p.ok).length;
@@ -345,6 +359,66 @@ function vdReady(){
  vdSay(n+(n==1?' try':' tries')+' in this clip',ok+' landed');
  vdAct([['Add the cards',vdMake],['Another clip',vdOpen,1]]);
  $('vd-note').textContent='';vdProg(null);
+ vdEnhShow();
+}
+// ---- page build 55: Use video to enhance tracking (Dec 22: the tracking takes whatever the video can add to it).
+// For each landed or bounced-out try in the clip, vdEnded() (video_end.js, CodeGen's)
+// reads from the frames whether the tama stayed on the ken through Ishi's hold: from 0.25 s after the landing to 1.2 s
+// after it, or to 0.1 s before the next try's take-off. It's told Ishi's call: agreeing with it asks less of the frames. A landing it shows off the ken bounced out; a bounce-out it
+// shows staying landed, in the same cup. Its "?" changes nothing. The changes go to Ishi's history through the page
+// that hosts this (VDH.amend), which reads it back, so every list and count has them, each with VD_VMARK.
+function vdEnhJudge(){return VD.plan.filter(p=>p.a.k==1||p.a.k==4)}
+const vdSig=f=>f?[f.name,f.size,f.lastModified].join('|'):'';   // a clip, across the trip to Ishi and back (this tab)
+function vdEnhDone(){try{return!!VD.f&&sessionStorage.getItem('sd.vd-enh')===vdSig(VD.f)}catch(e){return false}}
+// video_end.js says when its reading has passed its test on filmed play (VE_READY): until then, no button
+const vdEndOk=()=>typeof vdEnded==='function'&&typeof VE_READY!=='undefined'&&VE_READY===true;
+// page build 56: the video changes Ishi's results only where the clip's place is sure. A place a few tenths of a second
+// off reads the toss as the tama coming off, and one seconds off reads another try. Sure: placed by its sounds, on 2 or
+// more tries, well clear of any other place, and two thirds of its landings each on a sound (3 tries on sounds when it
+// has none). A landing is read only where a sound meets it (within 80 ms).
+function vdHeardAt(t,tol){const o=VD.ons;let lo=0,hi=o.length;while(lo<hi){const m=(lo+hi)>>1;if(o[m].t<t-tol)lo=m+1;else hi=m}return lo<o.length&&o[lo].t<=t+tol}
+function vdPlaceSure(){
+ const al=VD.al;if(VD.by!=='sound'||!al||al.n<2||!(al.s2<.7*al.s))return false;
+ const C=VD.plan.filter(p=>p.a.k==1);if(!C.length)return al.n>=3;
+ return C.filter(p=>vdHeardAt(p.t,.08)).length*3>=C.length*2;
+}
+function vdEnhShow(){const b=$('vd-enh');if(!b)return;
+ b.hidden=VD.enh||vdEnhDone()||VDH.demo||!VDH.amend||!vdEndOk()||!vdEnhJudge().length||!vdPlaceSure()}
+function vdEnhWindow(i){                              // the hold, in the clip's seconds: [from, to]
+ const p=VD.plan[i],nx=VD.plan[i+1];let b=p.t+1.2;
+ if(nx){let n=nx.t-(nx.a.air||0)/1000;if(nx.steps.length)n=Math.min(n,nx.steps[0].t-.4);b=Math.min(b,n-.1)}
+ return[p.t+.25,Math.min(b,VD.dur-.05)];
+}
+async function vdEnhance(){
+ if(VD.busy||!vdEndOk()||!vdPlaceSure())return;
+ const L=vdEnhJudge();if(!L.length)return;
+ const tok=VD.tok,v=$('vd-clip'),ch=[];let n=0,seen=0;
+ VD.busy=true;$('vd-enh').hidden=true;vdAct([]);vdWake(true);
+ try{
+  try{await v.play();v.pause()}catch(e){}           // (an iPhone gives frames to a clip that has played once)
+  for(let i=0;i<VD.plan.length;i++){
+   const p=VD.plan[i];if(!(p.a.k==1||p.a.k==4))continue;
+   n++;vdSay('Reading the video…',n+' of '+L.length);vdProg((n-1)/L.length);
+   const[a,b]=vdEnhWindow(i);if(b-a<.15)continue;
+   if(p.a.k==1&&!vdHeardAt(p.t,.08))continue;        // page build 56: a landing with no sound on it isn't read
+   let r=null;try{r=await vdEnded(v,a,b,p.a.k==1?'stay':'off')}catch(e){r=null}   // with Ishi's call (CodeGen's 4th argument)
+   if(tok!==VD.tok)return;
+   if(r)seen++;
+   const cup=p.a.cup!=null?p.a.cup:-1;
+   if(r&&p.a.k==1&&r.end==='off')ch.push({id:p.a.id,k:4,cup});
+   else if(r&&p.a.k==4&&r.end==='stay')ch.push({id:p.a.id,k:1,cup});
+  }
+ }finally{VD.busy=false;vdProg(null);vdWake(false)}
+ VD.enh=true;try{sessionStorage.setItem('sd.vd-enh',vdSig(VD.f))}catch(e){}
+ if(!ch.length){vdSay(seen?'The video agrees with Ishi':'The video can’t check these tries',seen?seen+(seen==1?' try':' tries')+' checked':'');
+  vdAct([['Add the cards',vdMake],['Another clip',vdOpen,1]]);return}
+ vdSay('Saving to Ishi…',ch.length+(ch.length==1?' try':' tries')+' changed');
+ let ok=false;try{ok=await VDH.amend(ch,VD.f)}catch(e){ok=false}
+ if(ok==='away'||tok!==VD.tok)return;                // the page that hosts this went to Ishi with them; it comes back
+ if(!ok){vdSay('Ishi didn’t take the changes',ch.length+(ch.length==1?' try':' tries')+' the video saw differently');
+  vdAct([['Add the cards',vdMake],['Another clip',vdOpen,1]]);return}
+ VD.atts=VDH.items().sort((x,y)=>x.t-y.t);vdReplan();vdReady();
+ vdSay(ch.length+(ch.length==1?' try':' tries')+' changed by the video',VD.plan.length+(VD.plan.length==1?' try':' tries')+' in this clip');
 }
 
 // ---- drawing: the clip, filling 9:16 (a wide clip sits over a blurred copy of itself), then the overlay
@@ -556,6 +630,304 @@ async function vdMake(){
  VD.busy=false;
 }
 
+// video_end.js -- did the tama stay on the ken? Read from the clip's own frames (CodeGen, Dec 22; SETUP "Dec 22,
+// 7:15 AM", part 1 of "Use video to enhance tracking"). Plain JS, no libraries; runs in Safari on an iPhone, and in
+// Node for the test (veRead takes plain RGBA, so the same code reads the test's frames there).
+//
+// vdEnded(v, a, b, said) -> Promise<{end: 'stay'|'off'|'?', conf: 0..1, why: 'a few words for the logs'}>
+//   v: video mode's <video> element, the clip loaded and muted; a, b: the window, in the clip's seconds
+//   (0.25 s after the landing to 1.2 s after it, or 0.1 s before the next toss); said (optional): Ishi's call,
+//   'stay' for a catch, 'off' for a bounce-out. The video adds to Ishi's call, it doesn't replace it: agreeing with
+//   Ishi asks less of the frames than disagreeing does.
+//
+// How it reads a frame (drawn 360 px on its long side; 5 frames a try: the window's end, its start, then between):
+//  - the tama: a round, solid, grey blob. Grey: its colours within a set share of each other, a little less than
+//    the wall's own (measured in each frame, at its right edge), so the wall never counts. The mask is worn away by
+//    2 px first, so the string and the edges between two colours (grey where they blend) go. Nothing near a side of the
+//    frame (a door), and nothing that sits still in the clip (learned once a clip from 3 frames spread across it).
+//    Its size: the size it has had on the ken in this clip, once there are 3 (a tama in its own shadow shows only its
+//    lit side, worn down to half that).
+//  - the ken: black (all three colours 48 or under) in a shape of a ken's size; "dim" (85 or under, little colour)
+//    counts too right under the tama, for a lit or blurred ken.
+//  - on: the tama with black or dim right below its foot in 70% of the columns across its middle.
+//  - away: nothing in the frame on, and a tama-like blob, apart from other grey blobs, 2 of its radii from any
+//    ken-sized black and not sitting on anything dark (or 2.3 radii from anything black and 1.6 from the ken).
+//  - empty: a ken-sized black shape in the picture, nothing on it, no tama-like blob within 1.5 radii of it, no
+//    patch of grey at it (a tama too close to the camera to be a candidate), and no round grey blob anywhere that is
+//    too big to be a candidate (a tama held nearer the camera than so far in the clip: the ken right under it can be
+//    lit above black while the black found is far from it, its lower cups or other black).
+//  - a grey patch bigger than the tama anywhere but at the sides: a tama close to the camera; never away or empty.
+// The try (veDecide): the frames alone call it, against Ishi's call if need be: off, a frame away with no frame on
+// after it, or the ken empty at the end and in 3 more of 5 frames with none on; stay, the end frame and 2 more on
+// and no frame with the tama found off the ken. With Ishi's call (said), agreeing asks less: a bounce-out, the ken
+// empty in 3 frames with nothing on after, or the tama away in 2 frames; a catch, 3 frames on (or the end and 1
+// more) with none found off it, or the end and 2 more on with none away or empty. Anything else is "?", which
+// changes nothing: a wrong stay or off is the one thing this mustn't do.
+//
+// Tested (Dec 22) on 32 clips, 388 tries, in Chrome on a PC: no wrong stay or off; with Ishi's call "?" on 23% of
+// the tries the frames can settle, 39% on the frames alone; median 118 ms a try, at most 364 ms (RESULTS).
+'use strict';
+const VE_READY = true;                                            // its test passed (RESULTS, Dec 22): video mode shows its button
+const VE_GREY_LO = 60, VE_GREY_HI = 228;                         // the tama: neither dark nor white
+const VE_SAT_LO = 0.11, VE_SAT_HI = 0.16, VE_SAT_GAP = 0.035;    // its grey: under the wall's share by this much
+const VE_DARK = 48;                                              // the ken: black
+const VE_DIM = 85;                                               // near the ball, a lit or blurred ken counts too
+const VE_ERODE = 2;                                              // px worn off the grey mask (the string is 1 to 2)
+const VE_R_LO = 7, VE_R_HI = 24;                                 // the tama's radius at 360 px, before it's learned
+const VE_LONG = 360;                                             // the frame's long side
+const VE_SIDE = 0.12;                                            // nothing this near a side is the tama (a door there)
+const VE_MIN_WIN = 0.15;                                         // a shorter window is "?"
+const VE_MEM = {clip: '', rs: [], still: null};                  // what this clip has taught it
+
+// the wall's share of colour (its spread over its brightest), at the frame's right edge: the grey to stay under
+function veSat(px, W, H) {
+  const v = [];
+  for (let y = Math.round(0.08 * H); y < 0.5 * H; y += 2)
+    for (let x = Math.round(0.86 * W); x < 0.97 * W; x += 2) {
+      const j = (y * W + x) * 4, r = px[j], g = px[j + 1], b = px[j + 2];
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      if (mx > 100) v.push((mx - mn) / mx);
+    }
+  if (v.length < 20) return VE_SAT_LO;
+  v.sort((p, q) => p - q);
+  return Math.min(VE_SAT_HI, Math.max(VE_SAT_LO, v[v.length >> 1] - VE_SAT_GAP));
+}
+function veMasks(px, W, H) {
+  const n = W * H, grey = new Uint8Array(n), dark = new Uint8Array(n), dim = new Uint8Array(n), sat = veSat(px, W, H);
+  for (let i = 0, j = 0; i < n; i++, j += 4) {
+    const r = px[j], g = px[j + 1], b = px[j + 2];
+    const mx = r > g ? (r > b ? r : b) : (g > b ? g : b), mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+    if (mx <= VE_DARK) dark[i] = 1;
+    else if (mx - mn <= sat * mx && mx >= VE_GREY_LO && mx <= VE_GREY_HI) grey[i] = 1;
+    if (mx <= VE_DIM && mx - mn <= 0.22 * mx) dim[i] = 1;   // black or a lit, blurred black: no colour, not bright
+  }
+  return {grey, dark, dim, sat};
+}
+// a mask worn away by k px (a square: a run of 2k+1 across, then down)
+function veErode(m, W, H, k) {
+  const t = new Uint8Array(W * H), o = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) {
+    let run = 0;
+    for (let x = 0; x < W; x++) { run = m[y * W + x] ? run + 1 : 0; if (run >= 2 * k + 1) t[y * W + x - k] = 1 }
+  }
+  for (let x = 0; x < W; x++) {
+    let run = 0;
+    for (let y = 0; y < H; y++) { run = t[y * W + x] ? run + 1 : 0; if (run >= 2 * k + 1) o[(y - k) * W + x] = 1 }
+  }
+  return o;
+}
+// a mask's shapes: {lab: id per pixel (0 none), comps: [{n, sx, sy, x0, x1, y0, y1}]}
+function veLabel(m, W, H) {
+  const lab = new Int32Array(W * H), comps = [], st = [];
+  for (let s = 0; s < W * H; s++) {
+    if (!m[s] || lab[s]) continue;
+    const id = comps.length + 1; lab[s] = id; st.length = 0; st.push(s);
+    let n = 0, sx = 0, sy = 0, x0 = W, x1 = 0, y0 = H, y1 = 0;
+    while (st.length) {
+      const p = st.pop(), x = p % W, y = (p - x) / W;
+      n++; sx += x; sy += y;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      if (x > 0 && m[p - 1] && !lab[p - 1]) { lab[p - 1] = id; st.push(p - 1) }
+      if (x < W - 1 && m[p + 1] && !lab[p + 1]) { lab[p + 1] = id; st.push(p + 1) }
+      if (y > 0 && m[p - W] && !lab[p - W]) { lab[p - W] = id; st.push(p - W) }
+      if (y < H - 1 && m[p + W] && !lab[p + W]) { lab[p + W] = id; st.push(p + W) }
+    }
+    comps.push({n, sx, sy, x0, x1, y0, y1});
+  }
+  return {lab, comps};
+}
+// the tama-like blobs of a frame: round, solid, of the size allowed, away from the sides
+function veBalls(grey, W, H, rlo, rhi) {
+  const out = [];
+  for (const c of veLabel(veErode(grey, W, H, VE_ERODE), W, H).comps) {
+    const bw = c.x1 - c.x0 + 1, bh = c.y1 - c.y0 + 1, r = Math.sqrt(c.n / Math.PI) + VE_ERODE;
+    const b = {x: c.sx / c.n, y: c.sy / c.n, r, fill: c.n / (bw * bh), asp: bw / bh};
+    if (b.r < rlo || b.r > rhi || b.fill < 0.55 || b.asp < 0.6 || b.asp > 1.65) continue;
+    if (b.x < VE_SIDE * W || b.x > (1 - VE_SIDE) * W || b.y < 0.03 * H || b.y > 0.97 * H) continue;
+    out.push(b);
+  }
+  return out;
+}
+// once a clip: the grey blobs that sit still (in the same place in 2 of the 3 frames given, read across the clip)
+function veLearn(frames, W, H, mem) {
+  const sc = Math.max(W, H) / VE_LONG, sets = frames.map(px => veBalls(veMasks(px, W, H).grey, W, H, VE_R_LO * sc, VE_R_HI * sc));
+  const still = [];
+  sets.forEach((S, i) => { for (const b of S) {
+    let k = 0;
+    sets.forEach((T, j) => { if (j !== i && T.some(c => Math.hypot(c.x - b.x, c.y - b.y) <= 3 * sc && Math.abs(c.r - b.r) <= 2.5 * sc)) k++ });
+    if (k >= 1 && !still.some(c => Math.hypot(c.x - b.x, c.y - b.y) <= 2 * sc)) still.push({x: b.x, y: b.y, r: b.r});
+  } });
+  mem.still = still;
+  return still;
+}
+// one frame: {ball, on, away, empty, why}
+//  on:    the tama (the roundest blob of its size) with black or dim right below its foot in 70% of the columns
+//         across its middle: sitting in a cup or on the spike.
+//  away:  nothing in the frame is on, and a tama-like blob is clear of the ken: 2 of its radii from any ken-sized
+//         black shape and not sitting on anything dark (or 2.3 radii from anything black, 1.6 from the ken).
+//  empty: the ken is in the picture (a black shape of its size), nothing is on it, and no tama-like blob is near
+//         it: only ever a reason to agree with a bounce-out Ishi called, never to call one.
+// Sizes: r is the blob's (its lit part: a tama in its own shadow wears down to half its size); rr, the larger of r
+// and the size the tama has had on the ken in this clip.
+function veRead(px, W, H, mem) {
+  const {grey, dark, dim} = veMasks(px, W, H), sc = Math.max(W, H) / VE_LONG;
+  const rs = mem && mem.rs && mem.rs.length >= 3 ? mem.rs.slice().sort((p, q) => p - q) : null;
+  const rmed = rs ? rs[rs.length >> 1] : 0;
+  const rlo = rs ? Math.max(VE_R_LO * sc, rmed * 0.65) : VE_R_LO * sc, rhi = rs ? Math.min(VE_R_HI * sc, rmed * 1.5) : VE_R_HI * sc;
+  const still = (mem && mem.still) || [];
+  const cands = veBalls(grey, W, H, rs ? Math.max(5.5 * sc, rmed * 0.5) : 6 * sc, rhi).filter(b => !still.some(c => Math.hypot(c.x - b.x, c.y - b.y) <= 4 * sc));
+  const kl = veLabel(dark, W, H);
+  const kenSized = (c, r) => c.n >= 0.4 * r * r && c.y1 - c.y0 <= 7.5 * r && c.x1 - c.x0 <= 7.5 * r && c.y1 < H - 2;
+  const around = b => {
+    const {x: cx, y: cy, r} = b, rr = Math.max(r, rmed || r);
+    let uAny = 0, uN = 0;                                 // below its foot: black or dim, column by column
+    for (let x = Math.round(cx - 0.5 * r); x <= Math.round(cx + 0.5 * r); x++) {
+      uN++;
+      for (let y = Math.round(cy + 0.55 * r); y <= Math.round(cy + 1.6 * r); y++) {
+        if (x < 0 || x >= W || y < 0 || y >= H) break;
+        if (dim[y * W + x]) { uAny++; break }
+      }
+    }
+    let dDark = 1e9, dKen = 1e9;                          // the nearest black, and the nearest ken-sized black
+    const R3 = 4 * rr;
+    for (let y = Math.max(0, Math.round(cy - R3)); y <= Math.min(H - 1, Math.round(cy + R3)); y++)
+      for (let x = Math.max(0, Math.round(cx - R3)); x <= Math.min(W - 1, Math.round(cx + R3)); x++) {
+        const i = y * W + x;
+        if (!dark[i]) continue;
+        const d = Math.hypot(x - cx, y - cy);
+        if (d < dDark) dDark = d;
+        if (d < dKen && kenSized(kl.comps[kl.lab[i] - 1], r)) dKen = d;
+      }
+    return {rr, underAny: uN ? uAny / uN : 0, dDark, dKen};
+  };
+  const F = cands.map(b => Object.assign({b}, around(b)));
+  // the tama: the roundest blob of its size (the size it has had in this clip, once known)
+  let ball = null, best = 0;
+  for (const g of F) {
+    const b = g.b;
+    if (b.r < rlo) continue;
+    const s = b.fill * Math.min(b.asp, 1 / b.asp) * (rs ? 1 - Math.min(0.5, Math.abs(b.r - rmed) / rmed) : 1);
+    if (s > best) { best = s; ball = g }
+  }
+  const on = !!ball && ball.underAny >= 0.7, anyOn = F.some(g => g.underAny >= 0.7);
+  const tamaLike = (g, qlo, fill) => {
+    const b = g.b, q = rmed ? b.r / rmed : 1;
+    if (rmed ? (q < qlo || q > 1.5) : (b.r < 8 * sc || b.r > 20 * sc || b.fill < 0.62 || b.asp < 0.75 || b.asp > 1.33)) return false;
+    return b.fill >= fill && b.asp >= 0.55 && b.asp <= 1.8 && b.y >= 0.12 * H;
+  };
+  // a piece of a bigger grey thing (a tama close to the camera splits at its hole) isn't a tama of its own
+  const alone = g => F.every(h => h === g || Math.hypot(h.b.x - g.b.x, h.b.y - g.b.y) > g.b.r + h.b.r + 3 * sc);
+  const awayA = F.find(g => tamaLike(g, 0.55, 0.62) && alone(g) && g.dDark >= 2.3 * g.rr && g.dKen >= 1.6 * g.rr);
+  const awayB = !anyOn && F.find(g => tamaLike(g, 0.5, 0.55) && alone(g) && g.dKen >= 2 * g.rr && g.underAny <= 0.4);
+  // a grey patch bigger than the tama (away from the sides, where a door can be): a tama close to the camera, too big
+  // to be a candidate and in pieces; such a frame is never "away" or "empty"
+  const rk0 = rmed || 10 * sc, gw = veErode(grey, W, H, VE_ERODE), gl = veLabel(gw, W, H);
+  const close = gl.comps.some(c => c.n >= Math.PI * Math.pow(1.6 * rk0 - VE_ERODE, 2) &&
+    c.sx / c.n >= VE_SIDE * W && c.sx / c.n <= (1 - VE_SIDE) * W && c.x1 - c.x0 <= 12 * rk0 && c.y1 - c.y0 <= 12 * rk0);
+  const away = !on && !close && !!(awayA || awayB), ab = away ? (awayA || awayB).b : null;
+  // the ken in the picture with nothing on it or near it
+  const rk = rk0;
+  const kens = kl.comps.filter(c => c.n >= 1.5 * rk * rk && kenSized(c, rk));
+  // and no round grey blob too big to be a candidate (over this clip's size so far, up to a tama's largest) anywhere in
+  // the picture: a tama held near the camera, whose ken right under it can be lit above black while the black found
+  // is far from it (its lower cups, other black)
+  const seen = kens.length > 0 && rhi < VE_R_HI * sc && veBalls(grey, W, H, rhi, VE_R_HI * sc).some(b => b.r > rhi && b.fill >= 0.62 &&
+    b.asp >= 0.75 && b.asp <= 1.33 && !still.some(c => Math.hypot(c.x - b.x, c.y - b.y) <= 4 * sc));
+  // grey right at a ken-sized shape (worn mask, so not the string): a tama too close to the camera to be a candidate
+  const m = Math.round(1.5 * rk);
+  const greyAt = c => {
+    let k = 0;
+    for (let y = Math.max(0, c.y0 - m); y <= Math.min(H - 1, c.y1 + m); y++)
+      for (let x = Math.max(0, c.x0 - m); x <= Math.min(W - 1, c.x1 + m); x++) k += gw[y * W + x];
+    return k >= 0.5 * Math.PI * rk * rk;
+  };
+  const empty = !close && kens.length > 0 && !anyOn && F.every(g => g.dKen >= 1.5 * g.rr) && !kens.some(greyAt) && !seen;
+  const out = {ball: ball ? ball.b : null, on, away, empty, under: ball ? ball.underAny : null, ab,
+    why: on ? 'on' : close ? 'a tama close to the camera' : away ? 'away' : !ball ? (empty ? 'no tama; the ken empty' : 'no tama') : empty ? 'the ken empty' : 'not on, not clearly away'};
+  if (mem && mem.debug) out.dbg = F.map(g => ({x: g.b.x, y: g.b.y, r: g.b.r, fill: g.b.fill, asp: g.b.asp, underAny: g.underAny, dDark: g.dDark, dKen: g.dKen}));
+  return out;
+}
+// the try, from its frames (in veTimes' order: the end, the start, then between) and Ishi's call (said: 'stay' for a
+// catch, 'off' for a bounce-out, or none): {end, conf, why}. The video adds to Ishi's call, it doesn't replace it.
+// Disagreeing with Ishi takes the frames alone: off, a frame clearly away and none on after it, or the ken empty
+// at the end and in 3 more of 5 frames and on in none; stay, the end frame and 2 more on, and no
+// frame with the tama found off the ken. Agreeing asks a little less: for a bounce-out, the ken empty in 3 frames
+// (or at the end and in an earlier one), and nothing on it after the first;
+// for a catch, 3 frames on (the end frame may have lost the tama), or the end frame and 1 more.
+function veDecide(reads, said) {
+  const byT = reads.slice().sort((p, q) => p.t - q.t), nOn = reads.filter(f => f.on).length;
+  const onAfter = t => byT.some(f => f.on && f.t > t);
+  // off: a frame clearly away, and the tama not back on the ken in a later frame (it can sit on a cup's rim at first)
+  const a = byT.find(f => f.away && !onAfter(f.t));
+  if (a) return {end: 'off', conf: 0.9, why: 'away from the ken at ' + a.t.toFixed(2) + ' s'};
+  // or the ken in the picture with nothing on it or near it through the window: at the end and in 3 more of 5 frames
+  const nE = reads.filter(f => f.empty).length;
+  if (reads.length >= 5 && reads[0].empty && nE >= 4 && !nOn) return {end: 'off', conf: 0.8, why: 'the ken empty in ' + nE + ' of ' + reads.length + ' frames, the tama on it in none'};
+  const anyAway = reads.some(f => f.away), contra = reads.some(f => f.ball && !f.on), endOn = reads.length && reads[0].on;
+  if (!anyAway && endOn && !contra && nOn >= 3) return {end: 'stay', conf: 0.9, why: 'on the ken in ' + nOn + ' of ' + reads.length + ' frames'};
+  if (!anyAway && said === 'stay' && !contra && (nOn >= 3 || (endOn && nOn >= 2))) return {end: 'stay', conf: 0.7, why: 'on the ken in ' + nOn + ' of ' + reads.length + ' frames, as Ishi said'};
+  // Ishi's catch, and the tama on the ken at the end and in 2 more frames, and in none away or the ken empty (a blob
+  // found off the ken in a frame then doesn't count against it)
+  if (said === 'stay' && endOn && nOn >= 3 && !anyAway && !reads.some(f => f.empty)) return {end: 'stay', conf: 0.7, why: 'on the ken at the end and in ' + (nOn - 1) + ' more frames, as Ishi said'};
+  // Ishi's bounce-out, and the tama clearly away from the ken in 2 frames (it can be back on by the end, for the next toss)
+  const nA = reads.filter(f => f.away).length;
+  if (said === 'off' && nA >= 2) return {end: 'off', conf: 0.7, why: 'away from the ken in ' + nA + ' frames, as Ishi said'};
+  if (said === 'off' && reads.length >= 2) {
+    const e = byT.find(f => f.empty || f.away), nEA = reads.filter(f => f.empty || f.away).length;
+    if (e && !onAfter(e.t) && (nEA >= 3 || (reads[0].empty && e !== byT[byT.length - 1])))
+      return {end: 'off', conf: 0.7, why: 'the ken empty from ' + e.t.toFixed(2) + ' s, as Ishi said'};
+  }
+  const no = reads.filter(f => !f.ball).length;
+  return {end: '?', conf: 0, why: (no ? 'no tama in ' + no + ' of ' + reads.length + '; ' : '') + reads.map(f => f.why).join(', ')};
+}
+// the frames to read in a window of `a` to `b` s: the end first (a ball that's off is off by then), the start, then
+// the quarters between (5 in a window of 0.6 s or more, 3 in one of 0.3 s, else the two ends)
+function veTimes(a, b) {
+  const L = b - a;
+  return L >= 0.6 ? [b, a, a + L / 2, a + L / 4, a + 3 * L / 4] : L >= 0.3 ? [b, a, a + L / 2] : [b, a];
+}
+// ---- in the page: seek the clip, draw each frame small, read it
+let veCv = null, veG = null;
+function veSeek(v, t) {
+  return new Promise(res => {
+    let done = false;
+    const fin = ok => { if (!done) { done = true; clearTimeout(to); v.removeEventListener('seeked', on); res(ok) } };
+    const on = () => fin(true), to = setTimeout(() => fin(false), 3000);
+    v.addEventListener('seeked', on);
+    v.currentTime = t;
+  });
+}
+async function veGrab(v, t, W, H) {
+  if (!(await veSeek(v, t))) return null;
+  veG.drawImage(v, 0, 0, W, H);
+  return veG.getImageData(0, 0, W, H).data;
+}
+async function vdEnded(v, a, b, said) {
+  if (!(b - a >= VE_MIN_WIN)) return {end: '?', conf: 0, why: 'a window under 0.15 s'};
+  const vw = v.videoWidth, vh = v.videoHeight, dur = v.duration || b + 1;
+  if (!vw || !vh) return {end: '?', conf: 0, why: 'no picture'};
+  const s = VE_LONG / Math.max(vw, vh), W = Math.round(vw * s), H = Math.round(vh * s);
+  if (!veCv) { veCv = document.createElement('canvas'); veG = null }
+  if (veCv.width !== W || veCv.height !== H || !veG) { veCv.width = W; veCv.height = H; veG = veCv.getContext('2d', {willReadFrequently: true}) }
+  const clip = v.currentSrc || v.src;
+  if (VE_MEM.clip !== clip) {                         // a new clip: forget the last one, and learn what sits still in it
+    VE_MEM.clip = clip; VE_MEM.rs = []; VE_MEM.still = null;
+    const fr = [];
+    for (const f of [0.15, 0.5, 0.85]) { const px = await veGrab(v, f * dur, W, H); if (px) fr.push(px.slice()) }
+    veLearn(fr, W, H, VE_MEM);
+  }
+  const reads = [];
+  for (const t of veTimes(Math.max(0, a), Math.min(b, dur - 0.02))) {
+    const px = await veGrab(v, t, W, H);
+    if (!px) { reads.push({t, ball: null, on: false, away: false, why: 'no frame'}); continue }
+    const f = veRead(px, W, H, VE_MEM);
+    f.t = t; reads.push(f);
+    if (f.on && f.ball) VE_MEM.rs.push(f.ball.r);
+  }
+  return veDecide(reads, said);
+}
+if (typeof module !== 'undefined') module.exports = {veRead, veDecide, veTimes, veMasks, veLearn, veLabel, veErode, veBalls, VE_MEM, VE_MIN_WIN};
+
 (async()=>{
  try{DATA=await vdData()}catch(e){DATA=null}
  if(!DATA){$('vd-h').textContent='Open this from SmartDama';$('vd-libl').hidden=true;return}
@@ -567,7 +939,7 @@ async function vdMake(){
  let f=null;try{f=await VDK.take()}catch(e){}
  if(f){BACK=f;vdGot(f)}
 })();
-$('vd-x').onclick=vdClose;
+$('vd-x').onclick=vdClose;$('vd-enh').onclick=vdEnhance;
 $('vd-lib').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(f)vdGot(f)});
 </script>
 </body></html>
