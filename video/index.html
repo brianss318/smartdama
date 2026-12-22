@@ -6,7 +6,7 @@
 <meta name="format-detection" content="telephone=no">
 <meta name="robots" content="noindex">
 <title>SmartDama video</title>
-<!-- The video page (page build 35, question 51). SmartDama's dashboard opens it with its tries in
+<!-- The video page (page build 36, question 51). SmartDama's dashboard opens it with its tries in
      the link (after the #, so they never leave the phone). It's on HTTPS so it can offer the phone's share
      sheet: Save Video, TikTok, Messages. The video is made here, on the phone, with video_core.js. -->
 <style>
@@ -117,12 +117,15 @@ const VDK={
  drop:()=>VDK.run('readwrite',null).catch(()=>{})
 };
 let BACK=null;                                       // the clip the dashboard sent this page back for
-const vdNewer=(B,dur)=>!!(DATA&&B!=null&&B+dur*1000>DATA.until+3000);
+// newer than the tries here, by where the sound put the clip or (page build 60, audit M2) by its date: a clip filmed after
+// the link has none of its tries in it, and the sound can still find a chance match among older ones. A date that's off
+// costs one trip back to the dashboard at most (BACK stops a second)
+const vdNewer=(B,dur,B0)=>!!(DATA&&[B,B0].some(b=>b!=null&&b+dur*1000>DATA.until+3000));
 const VDH={demo:false,ready:async()=>{},demoItems:()=>[],steps:null,
  off:()=>DATA&&DATA.off!=null?{d:DATA.off,fresh:!!DATA.fresh}:null,
  items:()=>DATA?DATA.items:[],
- async again(f,B,dur){
-  if(!vdNewer(B,dur)||!DATA.ret||!DATA.rt||f===BACK||!window.indexedDB)return false;
+ async again(f,B,dur,B0){
+  if(!vdNewer(B,dur,B0)||!DATA.ret||!DATA.rt||f===BACK||!window.indexedDB)return false;
   vdSay('Getting your tries…','');
   try{await VDK.keep(f)}catch(e){return false}
   location.replace(DATA.ret+'#vd-again');return true},
@@ -352,7 +355,8 @@ async function vdGot(f){
  VD.B=al?al.B:VD.B0;VD.by=by;VD.al=al;VD.wide=P.wide;
  if(VD.B==null){vdSay('Ishi’s clock isn’t here yet','Open this page while Ishi is on, then try again.');vdAct([['Choose another clip',vdOpen]]);return}
  // a clip newer than the tries here: the page that hosts this may keep it and come back with the rest
- if(VDH.again){const go=await VDH.again(f,VD.B,VD.dur);if(go){VD.tok++;return}if(tok!==VD.tok)return}
+ // (page build 60, audit M2: the clock's guess counts too, since a chance match among older tries can place a newer clip)
+ if(VDH.again){const go=await VDH.again(f,VD.B,VD.dur,VD.B0);if(go){VD.tok++;return}if(tok!==VD.tok)return}
  vdReplan();
  // the steps of the tries in it, for the cards that build up a trick (the dashboard asks Ishi for them)
  if(VDH.steps&&!VDH.demo){const ch=await VDH.steps(VD.plan.map(p=>p.a));if(tok!==VD.tok)return;if(ch)vdReplan()}
