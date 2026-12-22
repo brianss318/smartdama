@@ -6,7 +6,7 @@
 <meta name="format-detection" content="telephone=no">
 <meta name="robots" content="noindex">
 <title>SmartDama video</title>
-<!-- The video page (page build 33, question 51). SmartDama's dashboard opens it with its tries in
+<!-- The video page (page build 34, question 51). SmartDama's dashboard opens it with its tries in
      the link (after the #, so they never leave the phone). It's on HTTPS so it can offer the phone's share
      sheet: Save Video, TikTok, Messages. The video is made here, on the phone, with video_core.js. -->
 <style>
@@ -241,6 +241,27 @@ function vdAlign(atts,ons,B0,dur,lo,hi){
  const dd=pairs(best.B).map(([i,j])=>T[i]-ot[j]).sort((a,b)=>a-b);
  return{B:dd.length?dd[dd.length>>1]:best.B,s:best.s,n:best.n,s2};
 }
+// The clip's place among the tries: Bg, the clock's guess of Ishi's ms at its first frame, and near, how far off that
+// guess may be (3 s with the clocks just measured, 10 s on an older measure), or null when the guess is the phone's own
+// clock alone. A clip trimmed in Photos keeps its recording's date, so its first frame can be any time later, and a
+// phone's clock can be minutes off (one was 3.7 min fast when it filmed, Dec 22). So the search runs from a quarter of
+// an hour before the guess to half an hour after it (wide), and the place that puts clearly the most landings on sounds
+// there wins (3 or more, its score well over any other's). Else the best near the guess, unless a much better one is
+// elsewhere (a near one can be a coincidence of two or three sounds: CodeGen, Dec 22, 9:06 AM, IMG_7961 placed on
+// IMG_7964's catches, 225 s late, where its own place scored 2.9 times as much). Else anywhere in the history with four
+// (a clip from Photos can carry its export's time). Else the clock alone: al null. wide is kept for vdPlaceSure.
+function vdPlace(atts,ons,Bg,dur,near){
+ if(Bg==null||!ons.length)return{al:null,wide:null};
+ const clear=x=>!!x&&x.n>=3&&x.s2<.7*x.s,wide=vdAlign(atts,ons,Bg,dur,15*60000,30*60000);
+ let al=null;
+ if(clear(wide))al=wide;
+ else if(near!=null){
+  const r=vdAlign(atts,ons,Bg,dur,near);
+  if(r&&(r.n>=2||(r.n==1&&r.s>=.5&&r.s2<.6*r.s))&&!(wide&&Math.abs(wide.B-r.B)>250&&wide.n>=r.n+2&&wide.s>=1.5*r.s))al=r;
+ }
+ if(!al){const w=vdAlign(atts,ons,Bg,dur,Infinity);if(w&&w.n>=4&&w.s2<.6*w.s)al=w}
+ return{al,wide};
+}
 // What to draw, from the tries in the clip. An item (made by the page that hosts this code) is a try with its
 // words and earlier steps: {id, t: Ishi's ms of its landing, k (1 landed, 2 missed, 4 bounced out), pg (g),
 // air (ms), sp (turns a second), title, sub, stp: [[ms before the landing, word]], cup (page build 55: its cup, -1
@@ -265,7 +286,7 @@ function vdPlan(items,B,dur){
   const n=P[i+1],next=n?(n.steps.length?n.steps[0].t:n.t):Infinity;
   p.end=Math.min(next-.08,p.t+2.6);return p});
 }
-const VD={f:null,url:'',dur:0,B:0,B0:null,by:'',al:null,plan:[],ons:[],atts:[],busy:false,stop:false,out:null,outUrl:'',ac:null,dest:null,tok:0,enh:false};
+const VD={f:null,url:'',dur:0,B:0,B0:null,by:'',al:null,wide:null,plan:[],ons:[],atts:[],busy:false,stop:false,out:null,outUrl:'',ac:null,dest:null,tok:0,enh:false};
 // page build 55: a try the video changed (Use video to enhance tracking) carries this mark in the lists
 const VD_VMARK='<svg class="vd-vm" viewBox="0 0 24 24" role="img" aria-label="changed by the video"><title>Changed by the video</title><rect x="2.5" y="6.5" width="13" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 10.5l5-3v9l-5-3z" fill="currentColor"/></svg>';
 function vdShow(p){for(const id of['vd-pick','vd-main'])$(id).hidden=id!=='vd-'+p}
@@ -320,26 +341,10 @@ async function vdGot(f){
  VD.ons=ons;
  const atts=(VDH.demo?VDH.demoItems(ons,VD.B0,VD.dur):VDH.items()).sort((x,y)=>x.t-y.t);
  VD.atts=atts;
- // the clip's place, by its landing sounds. The clock's guess is good to 3 s (10 s on an older measure of the
- // clocks), but a clip trimmed in Photos keeps its recording's date, so its first frame can be any time later:
- // the search runs from the guess's tolerance before it to half an hour after. The place that puts clearly the
- // most landings on sounds wins (3 or more, its score well over any other's); else the best near the guess,
- // unless a much better one is later (a near one can be a coincidence of two sounds). If both fail, any place
- // within a quarter of an hour with three, then anywhere in the history with four (a clip from Photos can
- // carry its export's time). Else the clock alone.
- let al=null,by='clock';
+ // the clip's place, by its landing sounds (vdPlace)
  const Bg=VD.B0!=null?VD.B0:st?st.ms:null;
- if(Bg!=null&&ons.length){
-  if(VD.B0!=null){
-   const tol=off&&off.fresh?3000:10000,w=vdAlign(atts,ons,Bg,VD.dur,tol,30*60000),r=vdAlign(atts,ons,Bg,VD.dur,tol);
-   if(w&&w.n>=3&&w.s2<.7*w.s)al=w;
-   else if(r&&(r.n>=2||(r.n==1&&r.s>=.5&&r.s2<.6*r.s))&&!(w&&Math.abs(w.B-r.B)>250&&w.n>=r.n+2&&w.s>=1.5*r.s))al=r;
-  }
-  if(!al){const w=vdAlign(atts,ons,Bg,VD.dur,15*60000);if(w&&w.n>=3&&w.s2<.7*w.s)al=w}
-  if(!al){const w=vdAlign(atts,ons,Bg,VD.dur,Infinity);if(w&&w.n>=4&&w.s2<.6*w.s)al=w}
-  if(al)by='sound';
- }
- VD.B=al?al.B:VD.B0;VD.by=by;VD.al=al;
+ const P=vdPlace(atts,ons,Bg,VD.dur,VD.B0!=null?(off&&off.fresh?3000:10000):null),al=P.al,by=al?'sound':'clock';
+ VD.B=al?al.B:VD.B0;VD.by=by;VD.al=al;VD.wide=P.wide;
  if(VD.B==null){vdSay('Ishi’s clock isn’t here yet','Open this page while Ishi is on, then try again.');vdAct([['Choose another clip',vdOpen]]);return}
  // a clip newer than the tries here: the page that hosts this may keep it and come back with the rest
  if(VDH.again){const go=await VDH.again(f,VD.B,VD.dur);if(go){VD.tok++;return}if(tok!==VD.tok)return}
@@ -389,7 +394,9 @@ const vdEndOk=()=>typeof vdEnded==='function'&&typeof VE_READY!=='undefined'&&VE
 // is at that knock, and a clip with no such landing is never sure.
 function vdHeardAt(t,tol){const o=VD.ons;let lo=0,hi=o.length;while(lo<hi){const m=(lo+hi)>>1;if(o[m].t<t-tol)lo=m+1;else hi=m}return lo<o.length&&o[lo].t<=t+tol}
 function vdPlaceSure(){
- const al=VD.al;if(VD.by!=='sound'||!al||al.n<2||!(al.s2<.7*al.s))return false;
+ const al=VD.al,w=VD.wide;if(VD.by!=='sound'||!al||al.n<2||!(al.s2<.7*al.s))return false;
+ // page build 58: and clearly the best place from a quarter hour before the clock's guess to half an hour after (vdPlace)
+ if(!w||Math.abs(w.B-al.B)>250||!(w.s2<.7*w.s))return false;
  const C=VD.plan.filter(p=>(p.a.k==1||p.a.k==4)&&p.h!=null);if(!C.length)return false;
  return C.filter(p=>vdHeardAt(p.h,.08)).length*3>=C.length*2;
 }
@@ -870,7 +877,10 @@ function veDecide(reads, said) {
   const onAfter = t => byT.some(f => f.on && f.t > t);
   // off: a frame clearly away, and the tama not back on the ken in a later frame (it can sit on a cup's rim at first)
   const a = byT.find(f => f.away && !onAfter(f.t));
-  if (a) return {end: 'off', conf: 0.9, why: 'away from the ken at ' + a.t.toFixed(2) + ' s'};
+  // but one frame alone doesn't overrule Ishi's catch, with the tama on the ken in none and the ken empty in none (a
+  // tama cut off at the picture's edge, and something round elsewhere: a true catch read "off" so, Dec 22)
+  const lone = said === 'stay' && !nOn && reads.filter(f => f.away).length < 2 && !reads.some(f => f.empty);
+  if (a && !lone) return {end: 'off', conf: 0.9, why: 'away from the ken at ' + a.t.toFixed(2) + ' s'};
   // or the ken in the picture with nothing on it or near it through the window: at the end and in 3 more of 5 frames
   const nE = reads.filter(f => f.empty).length;
   if (reads.length >= 5 && reads[0].empty && nE >= 4 && !nOn) return {end: 'off', conf: 0.8, why: 'the ken empty in ' + nE + ' of ' + reads.length + ' frames, the tama on it in none'};
