@@ -6,7 +6,7 @@
 <meta name="format-detection" content="telephone=no">
 <meta name="robots" content="noindex">
 <title>SmartDama video</title>
-<!-- The video page (page build 32, question 51). SmartDama's dashboard opens it with its tries in
+<!-- The video page (page build 33, question 51). SmartDama's dashboard opens it with its tries in
      the link (after the #, so they never leave the phone). It's on HTTPS so it can offer the phone's share
      sheet: Save Video, TikTok, Messages. The video is made here, on the phone, with video_core.js. -->
 <style>
@@ -89,7 +89,8 @@ async function vdData(){
  const m=location.hash.match(/[#&]d=([^&]+)/);if(!m)return null;
  const D=JSON.parse(await vdUnpack(m[1]));if(!D||D.v!==1||!Array.isArray(D.A))return null;
  D.items=D.A.map(r=>({t:r[0],k:r[1],pg:r[2]/10,title:r[3],sub:r[4],air:r[5],sp:r[6]/100,stp:r[7]||[],id:r[8],
-  cup:r[9]!=null?r[9]:-1,v:r[10]||0}));                // page build 55: its cup, and whether the video changed it
+  cup:r[9]!=null?r[9]:-1,v:r[10]||0,                  // page build 55: its cup, and whether the video changed it
+  hit:r.length>11?(r[11]!=null?r[0]-r[11]:null):r[1]==1&&!r[10]?r[0]:null}));   // page build 57: its knock (vdHit)
  return D;
 }
 // ---- a clip filmed after the dashboard made the link: its tries aren't in it. The clip waits in this phone's
@@ -211,13 +212,22 @@ function vdOnsets(x,sr){
 // 250 ms from it). atts: sorted by time.
 function vdAlign(atts,ons,B0,dur,lo,hi){
  if(hi==null)hi=lo;
- if(!atts.length||!ons.length)return null;
- const ot=ons.map(o=>o.t*1000),T=atts.map(a=>a.t),TOL=60,D=dur*1000;
- const wt=a=>a.k==2?.3:a.pg>=8?1:.7;                  // a miss's time is the string's end: often no sound
+ // page build 57: each try at the knock it made (its hit: a catch's landing, a bounce-out's impact, a touched miss's
+ // touch). A bounce-out whose knock isn't known is left out: its time is when it left the cup, 0.1 to 1.1 s after its
+ // knock, and matching that time to a sound put clips of mostly bounce-outs 0.4 to 0.5 s early (CodeGen, Dec 22, 8:29 AM).
+ const K=[];
+ for(const a of atts){
+  if(a.hit!=null)K.push({t:a.hit,w:a.k==2?.7:a.pg>=8?1:.7});
+  else if(a.k==1)K.push({t:a.t,w:a.pg>=8?1:.7});
+  else if(a.k==2)K.push({t:a.t,w:.3});                 // a miss's time is the string's end: often no sound
+ }
+ K.sort((x,y)=>x.t-y.t);
+ if(!K.length||!ons.length)return null;
+ const ot=ons.map(o=>o.t*1000),T=K.map(k=>k.t),W=K.map(k=>k.w),TOL=60,D=dur*1000;
  const lb=(A,x)=>{let lo=0,hi=A.length;while(lo<hi){const m=(lo+hi)>>1;if(A[m]<x)lo=m+1;else hi=m}return lo};
  const near=ms=>{const lo=lb(ot,ms);let b=-1,bd=1e18;for(const j of[lo-1,lo])if(j>=0&&j<ot.length){const d=Math.abs(ot[j]-ms);if(d<bd){bd=d;b=j}}return[b,bd]};
  const pairs=B=>{const P=[];for(let i=lb(T,B-200);i<T.length&&T[i]<=B+D+200;i++){const[j,d]=near(T[i]-B);if(d<=TOL)P.push([i,j,d])}return P};
- const score=B=>{let s=0;const P=pairs(B);for(const[i,j,d]of P)s+=wt(atts[i])*Math.min(ons[j].a,3)/3*(1-d/TOL*.5);return{s,n:P.length}};
+ const score=B=>{let s=0;const P=pairs(B);for(const[i,j,d]of P)s+=W[i]*Math.min(ons[j].a,3)/3*(1-d/TOL*.5);return{s,n:P.length}};
  let best=null;const top=[];                         // the 32 best, for the runner-up's score
  const i0=lo===Infinity?0:lb(T,B0-lo-200),i1=hi===Infinity?T.length:lb(T,B0+hi+D+200);
  for(let i=i0;i<i1;i++)for(let j=0;j<ot.length;j++){
@@ -234,7 +244,7 @@ function vdAlign(atts,ons,B0,dur,lo,hi){
 // What to draw, from the tries in the clip. An item (made by the page that hosts this code) is a try with its
 // words and earlier steps: {id, t: Ishi's ms of its landing, k (1 landed, 2 missed, 4 bounced out), pg (g),
 // air (ms), sp (turns a second), title, sub, stp: [[ms before the landing, word]], cup (page build 55: its cup, -1
-// none), v (1: the video changed it)}.
+// none), v (1: the video changed it), hit (page build 57: Ishi's ms of the knock it made, null if not known)}.
 function vdStats(k,air,sp,pg){                       // a card's numbers (a miss: its words alone)
  const st=[];if(k==2)return st;
  if(air>0)st.push([(air/1000).toFixed(2)+' s','in the air']);
@@ -247,10 +257,10 @@ function vdPlan(items,B,dur){
  let run=0;
  return L.map(a=>{
   run=a.k==1?run+1:0;
-  const t=(a.t-B)/1000,steps=[];
+  const t=(a.t-B)/1000,h=a.hit!=null?(a.hit-B)/1000:null,steps=[];
   for(const[dt,w]of a.stp||[]){const ts=t-dt/1000;if(ts>t-6&&ts<t-.1)steps.push({t:ts,w})}
   steps.sort((x,y)=>x.t-y.t);
-  return{a,t,T:{title:a.title,sub:a.sub},st:vdStats(a.k,a.air,a.sp,a.pg),run,steps,ok:a.k==1,seed:(a.id*2654435761)>>>0};
+  return{a,t,h,T:{title:a.title,sub:a.sub},st:vdStats(a.k,a.air,a.sp,a.pg),run,steps,ok:a.k==1,seed:(a.id*2654435761)>>>0};
  }).map((p,i,P)=>{                                  // a card stays until the next try begins (its first step), 2.6 s at most
   const n=P[i+1],next=n?(n.steps.length?n.steps[0].t:n.t):Infinity;
   p.end=Math.min(next-.08,p.t+2.6);return p});
@@ -374,13 +384,14 @@ function vdEnhDone(){try{return!!VD.f&&sessionStorage.getItem('sd.vd-enh')===vdS
 const vdEndOk=()=>typeof vdEnded==='function'&&typeof VE_READY!=='undefined'&&VE_READY===true;
 // page build 56: the video changes Ishi's results only where the clip's place is sure. A place a few tenths of a second
 // off reads the toss as the tama coming off, and one seconds off reads another try. Sure: placed by its sounds, on 2 or
-// more tries, well clear of any other place, and two thirds of its landings each on a sound (3 tries on sounds when it
-// has none). A landing is read only where a sound meets it (within 80 ms).
+// more tries, well clear of any other place, and two thirds of its landings each on a sound. A landing is read only where
+// a sound meets it (within 80 ms). Page build 57: a landing is a catch or a bounce-out whose knock is known (h), the sound
+// is at that knock, and a clip with no such landing is never sure.
 function vdHeardAt(t,tol){const o=VD.ons;let lo=0,hi=o.length;while(lo<hi){const m=(lo+hi)>>1;if(o[m].t<t-tol)lo=m+1;else hi=m}return lo<o.length&&o[lo].t<=t+tol}
 function vdPlaceSure(){
  const al=VD.al;if(VD.by!=='sound'||!al||al.n<2||!(al.s2<.7*al.s))return false;
- const C=VD.plan.filter(p=>p.a.k==1);if(!C.length)return al.n>=3;
- return C.filter(p=>vdHeardAt(p.t,.08)).length*3>=C.length*2;
+ const C=VD.plan.filter(p=>(p.a.k==1||p.a.k==4)&&p.h!=null);if(!C.length)return false;
+ return C.filter(p=>vdHeardAt(p.h,.08)).length*3>=C.length*2;
 }
 function vdEnhShow(){const b=$('vd-enh');if(!b)return;
  b.hidden=VD.enh||vdEnhDone()||VDH.demo||!VDH.amend||!vdEndOk()||!vdEnhJudge().length||!vdPlaceSure()}
@@ -400,7 +411,7 @@ async function vdEnhance(){
    const p=VD.plan[i];if(!(p.a.k==1||p.a.k==4))continue;
    n++;vdSay('Reading the video…',n+' of '+L.length);vdProg((n-1)/L.length);
    const[a,b]=vdEnhWindow(i);if(b-a<.15)continue;
-   if(p.a.k==1&&!vdHeardAt(p.t,.08))continue;        // page build 56: a landing with no sound on it isn't read
+   if(p.h==null?p.a.k==1:!vdHeardAt(p.h,.08))continue;   // page build 56: a landing with no sound on it isn't read (57: at its knock)
    let r=null;try{r=await vdEnded(v,a,b,p.a.k==1?'stay':'off')}catch(e){r=null}   // with Ishi's call (CodeGen's 4th argument)
    if(tok!==VD.tok)return;
    if(r)seen++;
