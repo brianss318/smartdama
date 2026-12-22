@@ -6,7 +6,7 @@
 <meta name="format-detection" content="telephone=no">
 <meta name="robots" content="noindex">
 <title>SmartDama video</title>
-<!-- The video page (page build 34, question 51). SmartDama's dashboard opens it with its tries in
+<!-- The video page (page build 35, question 51). SmartDama's dashboard opens it with its tries in
      the link (after the #, so they never leave the phone). It's on HTTPS so it can offer the phone's share
      sheet: Save Video, TikTok, Messages. The video is made here, on the phone, with video_core.js. -->
 <style>
@@ -88,6 +88,11 @@ async function vdUnpack(s){
 async function vdData(){
  const m=location.hash.match(/[#&]d=([^&]+)/);if(!m)return null;
  const D=JSON.parse(await vdUnpack(m[1]));if(!D||D.v!==1||!Array.isArray(D.A))return null;
+ // page build 59: the dashboard's address is taken only as a web address (http or https, without its #), and the
+ // control key only as letters and digits: a made-up link's address could otherwise run its own script when this page
+ // goes back (location.replace with a javascript: address runs it, in Chrome)
+ try{const u=new URL(String(D.ret||''));D.ret=u.protocol==='http:'||u.protocol==='https:'?u.href.replace(/#.*$/,''):null}catch(e){D.ret=null}
+ if(D.k!=null&&!/^[A-Za-z0-9]{1,64}$/.test(String(D.k)))D.k=null;
  D.items=D.A.map(r=>({t:r[0],k:r[1],pg:r[2]/10,title:r[3],sub:r[4],air:r[5],sp:r[6]/100,stp:r[7]||[],id:r[8],
   cup:r[9]!=null?r[9]:-1,v:r[10]||0,                  // page build 55: its cup, and whether the video changed it
   hit:r.length>11?(r[11]!=null?r[0]-r[11]:null):r[1]==1&&!r[10]?r[0]:null}));   // page build 57: its knock (vdHit)
