@@ -6,7 +6,7 @@
 <meta name="format-detection" content="telephone=no">
 <meta name="robots" content="noindex">
 <title>SmartDama video</title>
-<!-- The video page (page build 39, question 51). SmartDama's dashboard opens it with its tries in
+<!-- The video page (page build 40, question 51). SmartDama's dashboard opens it with its tries in
      the link (after the #, so they never leave the phone). It's on HTTPS so it can offer the phone's share
      sheet: Save Video, TikTok, Messages. The video is made here, on the phone, with video_core.js. -->
 <style>
@@ -2289,7 +2289,8 @@ function vtFuse(o) {
         p = [m[0] + ea[0] + (eb[0] - ea[0]) * u, m[1] + ea[1] + (eb[1] - ea[1]) * u];
         const gap = b.t - a.t;
         src = Math.abs(t - a.t) < 0.5 / fps && a.k === 'v' ? 'v' : a.k === 'v' && b.k === 'v' && !readBetween(a.t, b.t) && gap <= 0.15 ? 'v' : 's';
-        if (gap > VT_LONG_GAP) sure = 0;
+        if (gap > VT_LONG_GAP + 0.5 / fps) sure = 0;   // half a frame of slack (Dec 22 night): at 30 fps the frames read
+        // away from the flight are 3 apart, 0.1 s, and a float 0.1 read a hair over it (CodeGen, 23:30); at 29.97 fps, 0.1001
       }
       if (src === 's' && bAt(t)[3] === 0) sure = 0;
     }
