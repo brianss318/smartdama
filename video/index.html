@@ -6,7 +6,7 @@
 <meta name="format-detection" content="telephone=no">
 <meta name="robots" content="noindex">
 <title>SmartDama video</title>
-<!-- The video page (page build 40, question 51). SmartDama's dashboard opens it with its tries in
+<!-- The video page (page build 41, question 51). SmartDama's dashboard opens it with its tries in
      the link (after the #, so they never leave the phone). It's on HTTPS so it can offer the phone's share
      sheet: Save Video, TikTok, Messages. The video is made here, on the phone, with video_core.js. -->
 <style>
@@ -595,11 +595,11 @@ function vdDraw(g,tc,still){
  g.fillStyle='rgba(211,54,31,.92)';rr(g,28,36,nw+86,64,32);g.fill();
  g.fillStyle='#FFF7F2';g.beginPath();g.arc(66,68,17,0,7);g.fill();g.fillStyle='#C2301B';g.beginPath();g.arc(60,75,5,0,7);g.fill();
  g.fillStyle='#fff';g.fillText('SmartDama',94,80);
- const done=VD.plan.filter(p=>p.t<=tc+.02),nok=done.filter(p=>p.ok).length;
+ const done=VD.plan.filter(p=>p.t<=tc+.008),nok=done.filter(p=>p.ok).length;
  if(done.length){const s=nok+' of '+done.length+' landed';g.font='800 28px '+vdF0;const w=g.measureText(s).width;
   g.fillStyle='rgba(42,26,22,.55)';rr(g,VW-28-w-40,40,w+40,56,28);g.fill();g.fillStyle='#fff';g.fillText(s,VW-28-w-20,78)}
  // a try: its card pops up at the landing, stays until the next try (2.6 s at most), and fades
- const P=VD.plan.find(p=>tc>=p.t-.02&&tc<p.end);
+ const P=VD.plan.find(p=>tc>=p.t-.008&&tc<p.end);
  // earlier steps of a try, as they land
  const S_=VD.plan.find(p=>p.steps.length&&tc>=p.steps[0].t&&tc<p.t);
  if(S_){let x=36;g.font='800 30px '+vdF0;
@@ -754,7 +754,11 @@ async function vdMake(){
   if(VD.rg){const G=VD.rg.gain,t=VD.ac.currentTime;G.cancelScheduledValues(t);G.setValueAtTime(0,t);G.setValueAtTime(0,t+VD.lead);G.linearRampToValueAtTime(1,t+VD.lead+.012)}
   await v.play();rec.start(1000);
   await new Promise(res=>{
-   function frame(){vdDraw(g,v.currentTime);vdProg(v.currentTime/VD.dur);
+   // page build 67 (Dec 23: a card came up several frames before its landing, seen in a finished video): the cards go by the
+   // time of the frame on show (requestVideoFrameCallback's mediaTime). currentTime runs ahead of it, by 35 to 100 ms in Chrome
+   // here. What's drawn and when is as before, so the recording stays in step with its sound.
+   let mt=null;if(typeof v.requestVideoFrameCallback==='function'){const f=(n,m)=>{mt=m.mediaTime;if(VD.busy&&!v.ended)v.requestVideoFrameCallback(f)};v.requestVideoFrameCallback(f)}
+   function frame(){vdDraw(g,mt!=null?mt:v.currentTime);vdProg(v.currentTime/VD.dur);
     if(v.ended||VD.stop||(v.paused&&v.currentTime>=VD.dur-.05))return res();requestAnimationFrame(frame)}
    requestAnimationFrame(frame)});
   if(!v.ended){try{v.pause()}catch(e){}}
@@ -1573,8 +1577,9 @@ if (typeof module !== 'undefined' && module.exports)
 // const F = vtFinder(W, H)   one per clip, for W x H frames (tested at 360 x 640, half the clips' 720 x 1280)
 // F.learn(frames)            W x H RGBA frames spread across the clip, the tama in sight in most (5 to 9; a second
 //                            after a landing is a good time): learns the tama's radius, F.r0, and what sits still
-// F.find(px, t)              the tama's candidates in one W x H RGBA frame, best first: [{x, y, r, s, d}] (pixels;
-//                            s from 0 to 1, d the disc's share of grey); none before learn(). t isn't used.
+// F.find(px, t)              the tama's candidates in one W x H RGBA frame, best first: [{x, y, r, s, d, e}] (pixels;
+//                            s from 0 to 1, d the disc's share of grey, e its edge all round, see edge()); none before
+//                            learn(). t isn't used.
 // F.r0                       the tama's radius in pixels once learned, else 0
 //
 // How, in each frame:
@@ -1716,6 +1721,34 @@ function vtFinder(W, H) {
     out.sort((p, q) => q.s - p.s);
     return out.slice(0, n);
   }
+  // e, how much of an edge a candidate has all the way round (Dec 23): the colour between 0.6 and 0.95 radii against the
+  // colour between 1.15 and 1.6, in each eighth of the way round; the fourth smallest of the eight, as a share of its
+  // brightness. A ball has an edge on every side: the tama's e is 0.045 or more in 99 frames of 100 (blurred against the wall,
+  // down to 0.025). A patch of plain wall between the arm and the shirt runs on into more wall on half its sides: 0.005 to
+  // 0.024. The trail leaves such a patch out where the replay can't say where the tama is (video_trail.js, VT_EDGE).
+  const inS = new Float64Array(32), outS = new Float64Array(32), dif = new Float64Array(8);
+  function edge(px, c) {
+    const r = c.r, st = Math.max(1, Math.round(r / 12)), R = Math.ceil(1.6 * r), rr = r * r;
+    inS.fill(0); outS.fill(0);
+    const x0 = Math.max(0, Math.round(c.x) - R), x1 = Math.min(W - 1, Math.round(c.x) + R);
+    const y0 = Math.max(0, Math.round(c.y) - R), y1 = Math.min(H - 1, Math.round(c.y) + R);
+    for (let y = y0; y <= y1; y += st)
+      for (let x = x0; x <= x1; x += st) {
+        const dx = x - c.x, dy = y - c.y, d = dx * dx + dy * dy;
+        const S = d >= 0.36 * rr && d <= 0.9025 * rr ? inS : d >= 1.3225 * rr && d <= 2.56 * rr ? outS : null;
+        if (!S) continue;
+        const ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;   // the eighth, as in refine()
+        const o = 4 * (dy >= 0 ? (dx >= 0 ? (ax >= ay ? 0 : 1) : (ay > ax ? 2 : 3)) : (dx < 0 ? (ax >= ay ? 4 : 5) : (ay > ax ? 6 : 7)));
+        const j = (y * W + x) * 4; S[o]++; S[o + 1] += px[j]; S[o + 2] += px[j + 1]; S[o + 3] += px[j + 2];
+      }
+    let n = 0, v = 0;
+    for (let i = 0; i < 8; i++) {
+      const a = 4 * i, m = inS[a], q = outS[a]; n += m; v += inS[a + 1] + inS[a + 2] + inS[a + 3];
+      dif[i] = m && q ? (Math.abs(inS[a + 1] / m - outS[a + 1] / q) + Math.abs(inS[a + 2] / m - outS[a + 2] / q) + Math.abs(inS[a + 3] / m - outS[a + 3] / q)) / 3 : 0;
+    }
+    dif.sort();
+    return v ? dif[3] / (v / (3 * n)) : 0;
+  }
   // two passes: spots a little under the learned size, scored at 0.7 to 1.15 of it, and spots at 1.5 times it, scored
   // at 1.2 to 2: the tama's size in the picture changes with its distance from the camera, about twofold in a clip
   // when a catch is held up to it (IMG_7981: r0 12 px at 360, about 25 on the spike held up; chat, SETUP 10:05 PM)
@@ -1726,6 +1759,7 @@ function vtFinder(W, H) {
     all.sort((p, q) => q.s - p.s);
     const out = [];
     for (const c of all) if (!near(c, out, 0.8 * Math.min(c.r, F.r0))) { out.push(c); if (out.length >= VT_N) break }
+    for (const c of out) c.e = edge(px, c);
     return out;
   }
   // spots found in the same place in half the frames or more (2 at least): they sit still
@@ -1822,6 +1856,7 @@ const VT_FLY_PAD = 0.01;                          // candidates this near the fl
 const VT_FLY_AROUND = 0.1;                        // every frame is read over the flight and this much either side (s)
 const VT_MIN_IN = 3;                              // a flight's parabola needs this many frames that agree with it
 const VT_ONE_SIDE = 0.3;                          // a trail carries on past its last find this long at most (s)
+const VT_EDGE = 0.024;                            // where the replay has no position, a candidate needs this much of an edge all round (c.e, video_find.js)
 const VT_LONG_GAP = 0.1;                          // a filled stretch longer than this is drawn as less sure (s)
 const VT_KNOT = 0.2;                              // the ken's own place in the picture: a knot every 0.2 s
 const VT_KEN_SMOOTH = 0.05;                       // how smooth that path is held (a weak hold: hands move fast)
@@ -2174,7 +2209,13 @@ function vtFuse(o) {
   const down = o.down || [0, 1], gpx = VT_G * s, g = [gpx * down[0], gpx * down[1]];
   const al = vtAlign(rep, o.hit), S = rep.sum || {};
   const vup = o.noApex || !(S.apex >= 0) ? null : Math.sqrt(2 * VT_G * S.apex);
-  const bAt = t => vtAt(rep, (t - al.k0) * 1000), frames = vtStill(o.frames, bAt, s, r0);
+  const bAt = t => vtAt(rep, (t - al.k0) * 1000);
+  // Dec 23: where the replay has no position (phase 0, past its end mostly) nothing but the finder says where the tama is, and
+  // after a bounce-out the finds could settle on a patch of plain wall below the elbow or beside the arm (IMG_7978 try 1448,
+  // IMG_7979 try 1491). There, a candidate without a ball's edge all round is left out, before the finds are chained, so the
+  // chain can take the tama itself where it was found too. A finder that gives no e changes nothing.
+  const edged = o.frames.map(f => f.c.some(c => c.e < VT_EDGE) && bAt(f.t)[3] === 0 ? {t: f.t, c: f.c.filter(c => !(c.e < VT_EDGE)), slow: f.slow} : f);
+  const frames = vtStill(edged, bAt, s, r0);
   const info = {fly: al.fly, flight: null, finds: 0, dropped: 0, added: 0, anchors: 0, th: null};
   // a step from one find to the next: up and down, as the replay's height change says (the tama sits that much higher or
   // lower relative to the ken), give or take the ken's own rise and fall (capped: a hand moves only so far); across,
