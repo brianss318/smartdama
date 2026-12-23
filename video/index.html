@@ -6,7 +6,7 @@
 <meta name="format-detection" content="telephone=no">
 <meta name="robots" content="noindex">
 <title>SmartDama video</title>
-<!-- The video page (page build 36, question 51). SmartDama's dashboard opens it with its tries in
+<!-- The video page (page build 37, question 51). SmartDama's dashboard opens it with its tries in
      the link (after the #, so they never leave the phone). It's on HTTPS so it can offer the phone's share
      sheet: Save Video, TikTok, Messages. The video is made here, on the phone, with video_core.js. -->
 <style>
@@ -190,6 +190,11 @@ function vdStart(meta,f,dur){                         // {ms, how}: the clip's f
  }
  return end?{ms:end-dur*1000,how:'file'}:null;
 }
+// A phone clock that ran 224.5 s fast until it was re-set, Dec 22 08:50 Central (page build 62): a clip dated before then
+// takes that clock's error (Ishi's ms less the phone's, measured on 32 clips) in place of the offset measured now, since
+// re-setting a clock doesn't change the dates already stamped on clips. A clip dated after it is untouched.
+const VD_RESET_MS=1797951000000,VD_RESET_D=-224513;
+function vdB0(st,off){return st.ms+(st.ms<VD_RESET_MS?VD_RESET_D:off.d)}
 // the clip's sound, as 16 kHz mono (decodeAudioData resamples to its context's rate)
 async function vdAudio(f){
  if(f.size>160e6)return null;                         // the whole file would sit in memory
@@ -342,7 +347,7 @@ async function vdGot(f){
  vdSay('Finding your tries…','');
  await VDH.ready();if(tok!==VD.tok)return;
  const off=VDH.off();
- VD.B0=st&&off?st.ms+off.d:VDH.demo?(st?st.ms:Date.now()-VD.dur*1000):null;
+ VD.B0=st&&off?vdB0(st,off):VDH.demo?(st?st.ms:Date.now()-VD.dur*1000):null;
  let ons=[];
  try{const au=await vdAudio(f);if(au)ons=vdOnsets(au.x,au.sr)}catch(e){}
  if(tok!==VD.tok)return;
