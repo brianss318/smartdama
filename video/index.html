@@ -6,7 +6,7 @@
 <meta name="format-detection" content="telephone=no">
 <meta name="robots" content="noindex">
 <title>SmartDama video</title>
-<!-- The video page (page build 38, question 51). SmartDama's dashboard opens it with its tries in
+<!-- The video page (page build 39, question 51). SmartDama's dashboard opens it with its tries in
      the link (after the #, so they never leave the phone). It's on HTTPS so it can offer the phone's share
      sheet: Save Video, TikTok, Messages. The video is made here, on the phone, with video_core.js. -->
 <style>
@@ -76,7 +76,8 @@ function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}
 const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform=='MacIntel'&&navigator.maxTouchPoints>1);
 // ---- the tries, from the link: {off: Ishi's ms minus this phone's, until: Ishi's ms when the link was made,
 // ret: the dashboard, rt: 1 when the dashboard brings a kept clip back (below), A: [t, k, peak g x10, title, sub,
-// air ms, turns/s x100, steps, id]}; then &r=1 when the dashboard sent this page back for a clip it kept
+// air ms, turns/s x100, steps, id], and from page build 65 rv: 1 with R: the newest tries' replays (vdRpDec)}; then
+// &r=1 when the dashboard sent this page back for a clip it kept
 let DATA=null;
 async function vdUnpack(s){
  const pre=s[0],b64=s.slice(1).replace(/-/g,'+').replace(/_/g,'/'),bin=atob(b64+'==='.slice((b64.length+3)%4)),u=new Uint8Array(bin.length);
@@ -84,6 +85,18 @@ async function vdUnpack(s){
  if(pre==='j')return new TextDecoder().decode(u);
  const f=pre==='z'?'deflate-raw':pre==='g'?'gzip':null;if(!f||!window.DecompressionStream)throw new Error('format');
  return new TextDecoder().decode(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream(f))).arrayBuffer());
+}
+// page build 65: a try's replay from the link (D.R, rv 1; the dashboard's vdRpEnc): [id, t, kind, cup, rel, land, air,
+// then its points' 11 columns], in each column every number after the first the change from the one before (the phase,
+// the second column, as it is). Anything else: null. Out: as Ishi's track message, {type, id, kind, cup, ok, t, sum, pts}.
+function vdRpDec(e){
+ if(!Array.isArray(e)||e.length!==18)return null;
+ const[id,t,kind,cup,rel,land,air]=e,C=e.slice(7),n=Array.isArray(C[0])?C[0].length:0;
+ if(!Number.isInteger(id)||!Number.isFinite(t)||![kind,cup,rel,land,air].every(Number.isFinite)||n<2||n>3000)return null;
+ const pts=[];for(let i=0;i<n;i++)pts.push(new Array(11));
+ for(let c=0;c<11;c++){const col=C[c];if(!Array.isArray(col)||col.length!==n)return null;
+  let v=0;for(let i=0;i<n;i++){const d=col[i];if(!Number.isInteger(d))return null;v=c===1?d:v+d;pts[i][c]=v}}
+ return{type:'track',id,kind,cup,ok:1,t,sum:{rel,land,air},pts};
 }
 async function vdData(){
  const m=location.hash.match(/[#&]d=([^&]+)/);if(!m)return null;
@@ -97,6 +110,10 @@ async function vdData(){
   cup:r[9]!=null?r[9]:-1,v:r[10]||0,                  // page build 55: its cup, and whether the video changed it
   hit:r.length>11?(r[11]!=null?r[0]-r[11]:null):r[1]==1&&!r[10]?r[0]:null,   // page build 57: its knock (vdHit)
   tr:r.length>12?(r[12]||0):0,reps:r.length>13?(r[13]||0):0}));   // page build 64: its trick and run (vdBest)
+ // page build 65: the newest tries' replays, for VDH.replay: id -> [replay], newest first (a link without them: none)
+ D.rp=new Map();
+ if(D.rv===1&&Array.isArray(D.R))for(const e of D.R.slice(0,200)){const r=vdRpDec(e);if(!r)continue;const L=D.rp.get(r.id);if(L)L.push(r);else D.rp.set(r.id,[r])}
+ delete D.R;
  return D;
 }
 // ---- a clip filmed after the dashboard made the link: its tries aren't in it. The clip waits in this phone's
@@ -125,6 +142,9 @@ const vdNewer=(B,dur,B0)=>!!(DATA&&[B,B0].some(b=>b!=null&&b+dur*1000>DATA.until
 const VDH={demo:false,ready:async()=>{},demoItems:()=>[],steps:null,
  off:()=>DATA&&DATA.off!=null?{d:DATA.off,fresh:!!DATA.fresh}:null,
  items:()=>DATA?DATA.items:[],
+ // page build 65: the try's replay from the link (vdRpDec), or null; t, the try's time as its item has it, tells apart
+ // two tries with one id (without it, the newest). Read-only.
+ replay:(id,t)=>{const L=DATA&&DATA.rp?DATA.rp.get(id):null;if(!L)return null;return t==null?L[0]:L.find(r=>Math.abs(r.t-t)<1)||null},
  async again(f,B,dur,B0){
   if(!vdNewer(B,dur,B0)||!DATA.ret||!DATA.rt||f===BACK||!window.indexedDB)return false;
   vdSay('Getting your tries…','');
@@ -213,6 +233,7 @@ async function vdMeta(f){
    const m=(q>=0?txt.slice(q):txt).match(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:[+-]\d\d:?\d\d|Z)/);
    if(m){const d=Date.parse(m[0].replace(/([+-]\d\d)(\d\d)$/,'$1:$2'));if(d>0)out.qt=d}
    try{const tm=vdTrimMs(buf,hdr);if(tm)out.trim=tm}catch(e){}
+   try{if(typeof vtFps==='function'){const fr=vtFps(buf,hdr);if(fr)out.fps=fr}}catch(e){}   // page build 65: for the trail's frames
   }
   off+=size;
  }
@@ -343,14 +364,18 @@ function vdPlan(items,B,dur){
   const t=(a.t-B)/1000,h=a.hit!=null?(a.hit-B)/1000:null,steps=[];
   for(const[dt,w]of a.stp||[]){const ts=t-dt/1000;if(ts>t-6&&ts<t-.1)steps.push({t:ts,w})}
   steps.sort((x,y)=>x.t-y.t);
-  return{a,t,h,T:{title:a.title,sub:a.sub},st:vdStats(a.k,a.air,a.sp,a.pg),run,steps,ok:a.k==1,seed:(a.id*2654435761)>>>0};
+  return{a,t,h,T:a.seatWords||{title:a.title,sub:a.sub},st:vdStats(a.k,a.air,a.sp,a.pg),run,steps,ok:a.k==1,seed:(a.id*2654435761)>>>0};   // page build 65: the video's seat
  }).map((p,i,P)=>{                                  // a card stays until the next try begins (its first step), 2.6 s at most
   const n=P[i+1],next=n?(n.steps.length?n.steps[0].t:n.t):Infinity;
   p.end=Math.min(next-.08,p.t+2.6);return p});
 }
-const VD={f:null,url:'',dur:0,B:0,B0:null,by:'',al:null,wide:null,plan:[],ons:[],atts:[],busy:false,stop:false,out:null,outUrl:'',ac:null,dest:null,tok:0,enh:false};
+const VD={f:null,url:'',dur:0,B:0,B0:null,by:'',al:null,wide:null,plan:[],ons:[],atts:[],busy:false,stop:false,out:null,outUrl:'',ac:null,dest:null,tok:0,enh:false,
+ fps:30,trail:new Map(),seats:new Map(),chk:new Set(),fresh:false};            // page build 65: the clip's frame rate; the tama's trail per try (video_trail.js);
+                                                     // where the tama sat on the ken, per try (video_seat_call.js), by vdSeatKey
 // page build 55: a try the video changed (Use video to enhance tracking) carries this mark in the lists
 const VD_VMARK='<svg class="vd-vm" viewBox="0 0 24 24" role="img" aria-label="changed by the video"><title>Changed by the video</title><rect x="2.5" y="6.5" width="13" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 10.5l5-3v9l-5-3z" fill="currentColor"/></svg>';
+// page build 65 (SETUP "Dec 22, 8:55 PM"): a try the video checked and agreed with carries a tick in the list
+const VD_TICK='<svg class="vd-vm" viewBox="0 0 24 24" role="img" aria-label="checked by the video"><title>Checked by the video</title><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function vdShow(p){for(const id of['vd-pick','vd-main'])$(id).hidden=id!=='vd-'+p}
 function vdSay(b,d){$('vd-w').textContent=b;$('vd-d').textContent=d||''}
 const VD_SHARE='<svg class="vd-g" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 9.5H7a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7.5a2 2 0 0 0-2-2h-1.5"/><path d="M12 14.5V3M8.4 6.4 12 2.8l3.6 3.6"/></svg>';
@@ -382,7 +407,7 @@ const vdClock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 async function vdGot(f){
  if(!f||VD.busy)return;
  const tok=++VD.tok;
- vdFree();VD.f=f;VD.plan=[];VD.enh=false;if($('vd-enh'))$('vd-enh').hidden=true;$('vd-out').hidden=true;$('vd-cv').hidden=false;$('vd-list').innerHTML='';$('vd-note').textContent='';
+ vdFree();VD.f=f;VD.plan=[];VD.enh=false;VD.trail=new Map();VD.fps=30;VD.fresh=false;vdSeatRestore();if($('vd-enh'))$('vd-enh').hidden=true;$('vd-out').hidden=true;$('vd-cv').hidden=false;$('vd-list').innerHTML='';$('vd-note').textContent='';
  vdShow('main');vdSay('Reading the clip…','');vdAct([]);
  const g=$('vd-cv').getContext('2d');$('vd-cv').width=VW;$('vd-cv').height=VH;g.fillStyle='#1a0d0a';g.fillRect(0,0,VW,VH);
  const v=$('vd-clip');VD.url=URL.createObjectURL(f);v.src=VD.url;v.muted=true;
@@ -392,6 +417,7 @@ async function vdGot(f){
  if(!md||!(v.duration>0)){vdSay('This phone can’t play that clip','');vdAct([['Choose another clip',vdOpen]]);return}
  VD.dur=v.duration;
  let meta={};try{meta=await vdMeta(f)}catch(e){}
+ if(meta.fps)VD.fps=meta.fps;                        // page build 65
  const st=vdStart(meta,f,VD.dur);
  vdSay('Finding your tries…','');
  await VDH.ready();if(tok!==VD.tok)return;
@@ -407,6 +433,7 @@ async function vdGot(f){
  const Bg=VD.B0!=null?VD.B0:st?st.ms:null;
  const P=vdPlace(atts,ons,Bg,VD.dur,VD.B0!=null?(off&&off.fresh?3000:10000):null),al=P.al,by=al?'sound':'clock';
  VD.B=al?al.B:VD.B0;VD.by=by;VD.al=al;VD.wide=P.wide;
+ VD.fresh=!!(st&&off&&(off.fresh||st.ms-(st.trim||0)<VD_RESET_MS));   // page build 65: the clock's guess can be trusted (vdPlaceSure)
  if(VD.B==null){vdSay('Ishi’s clock isn’t here yet','Open this page while Ishi is on, then try again.');vdAct([['Choose another clip',vdOpen]]);return}
  // a clip newer than the tries here: the page that hosts this may keep it and come back with the rest
  // (page build 60, audit M2: the clock's guess counts too, since a chance match among older tries can place a newer clip)
@@ -414,17 +441,32 @@ async function vdGot(f){
  vdReplan();
  // the steps of the tries in it, for the cards that build up a trick (the dashboard asks Ishi for them)
  if(VDH.steps&&!VDH.demo){const ch=await VDH.steps(VD.plan.map(p=>p.a));if(tok!==VD.tok)return;if(ch)vdReplan()}
- // a frame to look at: the best try's landing (vdBest), or the start (muted: a tap plays it with sound later)
+ // page build 65: the tama's trail, when the video has already been read for this clip in this tab (Use video to enhance
+ // tracking, then the trip to Ishi with its changes and back)
+ if(typeof vdTrailRestore==='function')vdTrailRestore();
+ await vdStill(tok);if(tok!==VD.tok)return;
+ vdReady();
+}
+// a frame to look at: the best try's landing (vdBest), or the start (muted: a tap plays it with sound later)
+async function vdStill(tok){
+ const v=$('vd-clip'),g=$('vd-cv').getContext('2d');
  try{await v.play();v.pause();const p=vdBest(VD.plan);v.currentTime=p?Math.min(Math.max(p.t+.15,0),VD.dur-.05):0;
   await new Promise(r=>{const t=setTimeout(r,1500);v.addEventListener('seeked',()=>{clearTimeout(t);r()},{once:true})})}catch(e){}
  if(tok!==VD.tok)return;
  vdDraw(g,v.currentTime,true);
- vdReady();
 }
 function vdReplan(){
+ for(const a of VD.atts){const q=VD.seats.get(vdSeatKey(a));if(q){a.seat=q.seat;if(q.words)a.seatWords=q.words}}   // page build 65
  VD.plan=vdPlan(VD.atts,VD.B,VD.dur);
- $('vd-list').innerHTML=VD.plan.map(p=>`<li><span>${vdClock(Math.max(0,p.t))}</span><b>${esc(p.T.title)}${p.a.v?VD_VMARK:''}</b></li>`).join('');
+ $('vd-list').innerHTML=VD.plan.map(p=>`<li><span>${vdClock(Math.max(0,p.t))}</span><b>${esc(p.T.title)}${p.a.v||p.a.seatWords?VD_VMARK:VD.chk.has(vdSeatKey(p.a))?VD_TICK:''}</b></li>`).join('');
 }
+// page build 65: where the video put the tama on the ken (video_seat_call.js), per try: kept on this phone only (Ishi has no
+// edge yet, so it's not among enhance's changes to Ishi), by the try's id and time (the items are made again after a trip
+// to Ishi), and in this tab's storage by the clip, for the trip to Ishi and back
+const vdSeatKey=a=>a.id+':'+a.t;
+function vdSeatSave(){try{sessionStorage.setItem('sd.vd-seat',JSON.stringify({sig:vdSig(VD.f),S:[...VD.seats],C:[...VD.chk]}))}catch(e){}}
+function vdSeatRestore(){VD.seats=new Map();VD.chk=new Set();try{const o=JSON.parse(sessionStorage.getItem('sd.vd-seat')||'null');
+ if(o&&o.sig===vdSig(VD.f)){if(Array.isArray(o.S))VD.seats=new Map(o.S);if(Array.isArray(o.C))VD.chk=new Set(o.C)}}catch(e){}}   // and the ticks (page build 65)
 function vdReady(){
  const L=VD.plan,n=L.length,ok=L.filter(p=>p.ok).length;
  if(!n){
@@ -458,8 +500,10 @@ const vdEndOk=()=>typeof vdEnded==='function'&&typeof VE_READY!=='undefined'&&VE
 function vdHeardAt(t,tol){const o=VD.ons;let lo=0,hi=o.length;while(lo<hi){const m=(lo+hi)>>1;if(o[m].t<t-tol)lo=m+1;else hi=m}return lo<o.length&&o[lo].t<=t+tol}
 function vdPlaceSure(){
  const al=VD.al,w=VD.wide;if(VD.by!=='sound'||!al||al.n<2||!(al.s2<.7*al.s))return false;
- // page build 58: and clearly the best place from a quarter hour before the clock's guess to half an hour after (vdPlace)
- if(!w||Math.abs(w.B-al.B)>250||!(w.s2<.7*w.s))return false;
+ // page build 58: and clearly the best place from a quarter hour before the clock's guess to half an hour after (vdPlace).
+ // Page build 65 (SETUP "Dec 22, 8:55 PM", the clock first): only where the clock's guess can't be trusted. With a fresh
+ // offset, or a clip from before 08:50 on Dec 22 with its fixed correction (vdB0), the sound's place near the guess is enough.
+ if(!VD.fresh&&(!w||Math.abs(w.B-al.B)>250||!(w.s2<.7*w.s)))return false;
  const C=VD.plan.filter(p=>(p.a.k==1||p.a.k==4)&&p.h!=null);if(!C.length)return false;
  return C.filter(p=>vdHeardAt(p.h,.08)).length*3>=C.length*2;
 }
@@ -484,14 +528,35 @@ async function vdEnhance(){
    if(p.h==null?p.a.k==1:!vdHeardAt(p.h,.08))continue;   // page build 56: a landing with no sound on it isn't read (57: at its knock)
    let r=null;try{r=await vdEnded(v,a,b,p.a.k==1?'stay':'off')}catch(e){r=null}   // with Ishi's call (CodeGen's 4th argument)
    if(tok!==VD.tok)return;
+   // page build 65: a catch's seat, where the frames put the tama on the ken (video_seat_call.js): a cup, a cup's edge, the spike
+   if(p.a.k==1&&typeof vsReadStay==='function'){
+    const nx=VD.plan[i+1],next=nx?(nx.steps.length?nx.steps[0].t:nx.t-(nx.a.air||0)/1000):null;
+    let rp=null,st=null;try{rp=VDH.replay?await VDH.replay(p.a.id,p.a.t):null;st=await vsReadStay(v,p,rp,{until:vdEnhWindow(i)[1]})}catch(e){st=null}
+    if(tok!==VD.tok)return;
+    if(st){const w=typeof vsWords==='function'?vsWords(st.seat,p.a,next!=null?next-p.h:(VD.dur-p.h>=3?VD.dur-p.h:null)):null;
+     p.a.seat={seat:st.seat,margin:st.margin,n:st.n};if(w)p.a.seatWords=w;
+     VD.seats.set(vdSeatKey(p.a),{seat:p.a.seat,words:w||null})}
+   }
    if(r)seen++;
+   if(r&&((p.a.k==1&&r.end==='stay')||(p.a.k==4&&r.end==='off')))VD.chk.add(vdSeatKey(p.a));   // page build 65: it agreed (a tick)
    const cup=p.a.cup!=null?p.a.cup:-1;
    if(r&&p.a.k==1&&r.end==='off')ch.push({id:p.a.id,k:4,cup});
    else if(r&&p.a.k==4&&r.end==='stay')ch.push({id:p.a.id,k:1,cup});
   }
+  // page build 65: the tama's trail through each try, from the video and Ishi's replay together (video_trail.js)
+  if(typeof vdTrailRun==='function'){
+   let nt=0;try{nt=await vdTrailRun(tok,(i,n)=>{vdSay('Following the tama…',(i+1)+' of '+n);vdProg(i/n)})}catch(e){nt=0}
+   if(tok!==VD.tok||nt<0)return;
+   if(nt)vdTrailSave();
+  }
+  if(VD.seats.size||VD.chk.size)vdSeatSave();         // page build 65: the cards and the list with the video's seats and ticks
+  vdReplan();
  }finally{VD.busy=false;vdProg(null);vdWake(false)}
  VD.enh=true;try{sessionStorage.setItem('sd.vd-enh',vdSig(VD.f))}catch(e){}
- if(!ch.length){vdSay(seen?'The video agrees with Ishi':'The video can’t check these tries',seen?seen+(seen==1?' try':' tries')+' checked':'');
+ if(VD.trail&&VD.trail.size)await vdStill(tok);
+ if(tok!==VD.tok)return;
+ const trailed=VD.trail&&VD.trail.size?' · the tama’s path on '+VD.trail.size:'';
+ if(!ch.length){vdSay(seen?'The video agrees with Ishi':'The video can’t check these tries',(seen?seen+(seen==1?' try':' tries')+' checked':'')+trailed);
   vdAct([['Add the cards',vdMake],['Another clip',vdOpen,1]]);return}
  vdSay('Saving to Ishi…',ch.length+(ch.length==1?' try':' tries')+' changed');
  let ok=false;try{ok=await VDH.amend(ch,VD.f)}catch(e){ok=false}
@@ -504,6 +569,10 @@ async function vdEnhance(){
 
 // ---- drawing: the clip, filling 9:16 (a wide clip sits over a blurred copy of itself), then the overlay
 let vdBlur=null;
+// where vdFrame puts the clip on the canvas: [x, y, width, height] (page build 65: for the trail's dots)
+function vdFrameMap(v){const vw=v.videoWidth||VW,vh=v.videoHeight||VH;
+ if(vw/vh>.75){const dh=vh*VW/vw;return[0,(VH-dh)/2,VW,dh]}
+ const s=Math.max(VW/vw,VH/vh);return[(VW-vw*s)/2,(VH-vh*s)/2,vw*s,vh*s]}
 function vdFrame(g,v){
  const vw=v.videoWidth||VW,vh=v.videoHeight||VH;
  if(vw/vh>.75){                                       // wide: a soft, dark copy behind, the clip across the middle
@@ -519,6 +588,7 @@ function fitText(g,s,w,px,min,wt){let p=px;while(p>min){g.font=(wt||900)+' '+p+'
 function vdDraw(g,tc,still){
  const v=$('vd-clip');vdF0=vdF0||getComputedStyle(document.body).fontFamily;
  vdFrame(g,v);
+ if(typeof vdTrailDraw==='function')vdTrailDraw(g,tc);   // page build 65: the tama's trail, under the cards
  g.textBaseline='alphabetic';g.textAlign='left';
  // the name, top left; the tally, top right
  g.font='900 34px '+vdF0;const nw=g.measureText('SmartDama').width;
@@ -1011,6 +1081,1390 @@ async function vdEnded(v, a, b, said) {
   return veDecide(reads, said);
 }
 if (typeof module !== 'undefined') module.exports = {veRead, veDecide, veTimes, veMasks, veLearn, veLabel, veErode, veBalls, VE_MEM, VE_MIN_WIN};
+
+// video_seat_call.js -- where the tama sits on the ken as it stays after a landing: in a cup, on a cup's edge, or on the spike.
+// The camera's frame shows the tama against the ken; Ishi's replay says how the ken was tilted. Neither settles every case
+// alone. Ishi's pull can't tell the spike from a cup's edge on the same side of it (the ken is spike-up for both); the frame
+// can't tell which way the ken faces. Together: the ken's tilt picks the seats that could hold the tama, and the frame picks
+// among them by matching the ken's outline as it would look for each seat, at the camera's angle (fitted). Plain JS for
+// Safari on a phone and for Node's tests: it takes masks, not a canvas.
+//
+// Frames. Ken (CAD, mm): origin at the base cup's rim centre, +Z up the ken to the spike, +X toward the big cup, Y along
+// the sarado's string hole (sd_track.h). Replay: each point carries the ken's X and Z axes x100 in a frame with z up
+// (gravity) and its heading set per try (sd_tracklink.cpp, result_json), so the camera's heading in it (theta) is fitted
+// per landing. Image: x right, y down, px.
+//
+// Seats (tama centre in the ken frame, mm):
+//  cup0, cup1, cup2, spike: sd_track.cpp REST (the 62 mm tama on each rim's inner edge; on the spike it rests on the
+//    sarado, 2.68 under the tip, hole down).
+//  edge0, edge1: on the big (small) cup's edge, hole down on the cup's top, leaning on the spike: the register's `edge`
+//    (Bird on the big cup). Worked out here (vsEdge): the centre sits 31 - VS_EDGE_SINK mm above the top of the cup's
+//    lip, and as close to the spike as touching it allows. VS_EDGE_SINK (how far the lip goes into the hole) is a
+//    guess: the hole's size isn't in the CAD we have. 0 to 16 mm moves the centre 156 to 172 up the ken, 36 to 33 out.
+'use strict';
+const VS_R = 31;                                                   // the tama's radius, mm (rev AO: 62 mm)
+const VS_ZA = 117, VS_KL = 164, VS_WAIST = 13.21;                  // sarado axis, spike tip, waist (sd_track.cpp)
+const VS_SCOVE = 20.13, VS_BCOVE = 23.3, VS_SAR = 37, VS_BFACE = 24.966, VS_SFACE = -22.271, VS_CH = 5;
+const VS_RIM = {big: 24.5, small: 23.0, base: 19.0};             // cups' rims, outside (OD/2): sd_track.cpp
+const VS_RIMIN = {big: 20.95, small: 20.45, base: 16.95};         // and inside (ID/2): from its comment, ID 41.9/40.9/33.9
+const VS_HANDLE = [[0, 19], [9, 19], [10, 17.4], [17, 17.33], [29, 16.87], [45.5, 16.9], [49.5, 17.67], [51, 17.75],
+  [52, 17.47], [55, 16.1], [58, 15.1], [72, 11.15], [80.5, 9.18], [89.5, 7.8], [105.5, 6.19], [106, 5.5], [117, 5.5]];
+const VS_EDGE_SINK = 6;                                            // mm of the cup's lip inside the hole (a guess)
+const VS_SEAT_NAMES = ['cup0', 'cup1', 'cup2', 'spike', 'edge0', 'edge1'];
+// how the tama is held in each seat: gravity (up, in the ken frame) within this of the seat's own up
+const VS_UP = {cup0: [1, 0, 0], cup1: [-1, 0, 0], cup2: [0, 0, -1], spike: [0, 0, 1], edge0: [0, 0, 1], edge1: [0, 0, 1]};
+const VS_UP_COS = {cup0: 0.5, cup1: 0.5, cup2: 0.5, spike: 0.5, edge0: 0.7, edge1: 0.7};   // 60 deg; an edge 45 deg
+const VS_EDGE_LEAN = 0.10;            // an edge needs gravity toward the spike: up's X at least -0.10 (big) or +0.10 at most
+
+function vsSarR(x) {                                               // sd_track.cpp sarado_r
+  if (x < -VS_SAR || x > VS_SAR) return -1;
+  if (x <= VS_SFACE) return VS_RIM.small;
+  if (x < -VS_CH) { const d = x + VS_CH; return VS_WAIST + VS_SCOVE - Math.sqrt(VS_SCOVE * VS_SCOVE - d * d) }
+  if (x <= VS_CH) return VS_WAIST;
+  if (x < VS_BFACE) { const d = x - VS_CH; return VS_WAIST + VS_BCOVE - Math.sqrt(VS_BCOVE * VS_BCOVE - d * d) }
+  return VS_RIM.big;
+}
+function vsHandleR(z) {
+  if (z < 0 || z > VS_ZA) return -1;
+  for (let k = 1; k < VS_HANDLE.length; k++) if (z <= VS_HANDLE[k][0]) {
+    const f = (z - VS_HANDLE[k - 1][0]) / (VS_HANDLE[k][0] - VS_HANDLE[k - 1][0]);
+    return VS_HANDLE[k - 1][1] + f * (VS_HANDLE[k][1] - VS_HANDLE[k - 1][1]);
+  }
+  return VS_HANDLE[VS_HANDLE.length - 1][1];
+}
+function vsSpikeR(z) { if (z < VS_ZA || z > VS_KL) return -1; const zc = VS_KL - 7.6; return z <= zc ? 5 : 5 - (z - zc) * (4.4 / 7.6) }
+
+// an edge seat: side +1 big cup, -1 small. The lip's top (outer rim) at x = side*37, z = 117 + rim; the centre 31 - sink
+// above it, then as near the spike as the spike lets it (the tama touching the spike's side or shoulder)
+function vsEdge(side, sink) {
+  const rim = side > 0 ? VS_RIM.big : VS_RIM.small, z = VS_ZA + rim + VS_R - (sink == null ? VS_EDGE_SINK : sink);
+  let x = 0;
+  for (let zz = VS_ZA; zz <= VS_KL; zz += 0.2) {                  // the farthest out a spike point keeps the centre
+    const r = vsSpikeR(zz), dz = z - zz;
+    if (Math.abs(dz) < VS_R) x = Math.max(x, r + Math.sqrt(VS_R * VS_R - dz * dz));
+  }
+  x = Math.min(x, VS_SAR + 4);                                     // (over the lip, give or take the hole)
+  return [side * x, 0, z];
+}
+const VS_SEATS = {cup0: [59.809, 0, VS_ZA], cup1: [-60.26, 0, VS_ZA], cup2: [0, 0, -25.926], spike: [0, 0, 161.318],
+  edge0: vsEdge(1), edge1: vsEdge(-1)};
+
+// the ken as a stack of discs (centre, axis, radius), every 1.5 mm: handle and spike along Z, the sarado along X
+let VS_DISCS = null;
+function vsDiscs() {
+  if (VS_DISCS) return VS_DISCS;
+  const D = [];
+  for (let z = 0; z <= VS_ZA; z += 1.5) D.push([0, 0, z, 2, vsHandleR(z)]);
+  for (let z = VS_ZA; z <= VS_KL; z += 1.5) D.push([0, 0, z, 2, vsSpikeR(z)]);
+  D.push([0, 0, VS_KL - 0.3, 2, 0.8]);
+  for (let x = -VS_SAR; x <= VS_SAR + 0.01; x += 1.5) D.push([x, 0, VS_ZA, 0, vsSarR(Math.max(-VS_SAR, Math.min(VS_SAR, x)))]);
+  VS_DISCS = D;
+  return D;
+}
+
+// ---- the camera. kenX, kenZ: the ken's axes in the replay's frame (z up); any length (x100 ints are fine)
+function vsAxes(kenX, kenZ) {
+  const n = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l] };
+  const Z = n(kenZ), X0 = n(kenX), d = X0[0] * Z[0] + X0[1] * Z[1] + X0[2] * Z[2];
+  const X = n([X0[0] - d * Z[0], X0[1] - d * Z[1], X0[2] - d * Z[2]]);
+  const Y = [Z[1] * X[2] - Z[2] * X[1], Z[2] * X[0] - Z[0] * X[2], Z[0] * X[1] - Z[1] * X[0]];   // Y = Z x X
+  return {X, Y, Z};
+}
+// a level camera at heading theta (rad) in the replay's frame: right r, up u, looking along f; down: the image's down,
+// turned from straight down the rows by this many radians (a phone not held level)
+function vsCam(theta, down) {
+  const c = Math.cos(theta), s = Math.sin(theta), cd = Math.cos(down || 0), sd = Math.sin(down || 0);
+  return {r: [c, s, 0], u: [0, 0, 1], f: [-s, c, 0], cd, sd};
+}
+// a ken-frame point to the image plane, mm: [right, up, depth] (depth grows away from the camera)
+function vsProj(A, cam, p) {
+  const P = [p[0] * A.X[0] + p[1] * A.Y[0] + p[2] * A.Z[0], p[0] * A.X[1] + p[1] * A.Y[1] + p[2] * A.Z[1],
+    p[0] * A.X[2] + p[1] * A.Y[2] + p[2] * A.Z[2]];
+  return [P[0] * cam.r[0] + P[1] * cam.r[1], P[2], P[0] * cam.f[0] + P[1] * cam.f[1]];
+}
+// image-plane mm (right, up) to px offsets (x right, y down), turned by the camera's roll
+function vsPx(cam, s, a, b) { const x = s * a, y = -s * b; return [x * cam.cd - y * cam.sd, x * cam.sd + y * cam.cd] }
+
+// ---- what the camera should see for each seat. In tama radii, relative to the ken's origin (the base cup's rim centre)
+// and to the handle's line: along it (toward the spike) and across it. sep: how far apart the seats look, pairwise.
+function vsExpect(kenX, kenZ, theta, down) {
+  const A = vsAxes(kenX, kenZ), cam = vsCam(theta, down), o = vsProj(A, cam, [0, 0, 0]), t = vsProj(A, cam, [0, 0, VS_KL]);
+  let hx = t[0] - o[0], hy = t[1] - o[1];
+  const hl = Math.hypot(hx, hy); if (hl > 1e-6) { hx /= hl; hy /= hl } else { hx = 0; hy = 1 }
+  const rel = p => { const q = vsProj(A, cam, p), a = q[0] - o[0], b = q[1] - o[1];
+    return {right: a / VS_R, up: b / VS_R, along: (a * hx + b * hy) / VS_R, across: (a * hy - b * hx) / VS_R, depth: (q[2] - o[2]) / VS_R} };
+  const seats = {};
+  for (const k of VS_SEAT_NAMES) seats[k] = rel(VS_SEATS[k]);
+  const feat = {base: rel([0, 0, 0]), sarado: rel([0, 0, VS_ZA]), tip: rel([0, 0, VS_KL]), big: rel([VS_SAR, 0, VS_ZA]),
+    small: rel([-VS_SAR, 0, VS_ZA])};
+  const sep = {};
+  for (let i = 0; i < VS_SEAT_NAMES.length; i++) for (let j = i + 1; j < VS_SEAT_NAMES.length; j++) {
+    const a = seats[VS_SEAT_NAMES[i]], b = seats[VS_SEAT_NAMES[j]];
+    sep[VS_SEAT_NAMES[i] + '-' + VS_SEAT_NAMES[j]] = Math.hypot(a.right - b.right, a.up - b.up);
+  }
+  return {seats, feat, sep, handleLen: hl / VS_R, down: down || 0};
+}
+
+// which seats the ken's tilt allows: gravity's up in the ken frame within each seat's reach; an edge also needs the ken
+// leaning so the tama presses on the spike (or near enough, for the replay's error)
+function vsFeasible(kenX, kenZ, seats) {
+  const A = vsAxes(kenX, kenZ), up = [A.X[2], A.Y[2], A.Z[2]], out = [];
+  for (const k of seats || VS_SEAT_NAMES) {
+    const s = VS_UP[k], c = s[0] * up[0] + s[1] * up[1] + s[2] * up[2];
+    if (c < VS_UP_COS[k]) continue;
+    if (k === 'edge0' && up[0] < -VS_EDGE_LEAN) continue;
+    if (k === 'edge1' && up[0] > VS_EDGE_LEAN) continue;
+    out.push(k);
+  }
+  return {seats: out, up};
+}
+
+// ---- drawing a seat's view into a window: 0 nothing, 1 ken, 2 tama, 3 ken in front of the tama.
+// The tama's centre at (cx, cy) of the window, s px per mm.
+// P (optional): a pinhole camera instead of one far away: {f: focal length, px; z: the tama's distance along the camera's
+// axis, mm; ox, oy: the tama's centre from the frame's centre, px}. Near the camera (a phone half a metre away) the near end
+// of the ken looks bigger than the far end; without P every part is drawn at the tama's own scale.
+function vsRender(seat, A, cam, s, W, H, cx, cy, P) {
+  if (P) return vsRenderP(seat, A, cam, W, H, cx, cy, P);
+  const L = new Uint8Array(W * H), c0 = vsProj(A, cam, VS_SEATS[seat]), rt = VS_R * s, rt2 = rt * rt;
+  const y0 = Math.max(0, Math.floor(cy - rt)), y1 = Math.min(H - 1, Math.ceil(cy + rt));
+  for (let y = y0; y <= y1; y++) for (let x = Math.max(0, Math.floor(cx - rt)); x <= Math.min(W - 1, Math.ceil(cx + rt)); x++) {
+    const dx = x - cx, dy = y - cy; if (dx * dx + dy * dy <= rt2) L[y * W + x] = 2;
+  }
+  const D = vsDiscs(), ax = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  for (const d of D) {
+    const rho = d[4]; if (!(rho > 0)) continue;
+    const n = ax[d[3]], e1 = d[3] === 2 ? [1, 0, 0] : [0, 1, 0], e2 = d[3] === 2 ? [0, 1, 0] : [0, 0, 1];
+    const pc = vsProj(A, cam, [d[0], d[1], d[2]]);
+    const p1 = vsProj(A, cam, [d[0] + e1[0], d[1] + e1[1], d[2] + e1[2]]), p2 = vsProj(A, cam, [d[0] + e2[0], d[1] + e2[1], d[2] + e2[2]]);
+    // the disc's two radii in px, and depth per unit along each
+    const a1 = vsPx(cam, s * rho, p1[0] - pc[0], p1[1] - pc[1]), a2 = vsPx(cam, s * rho, p2[0] - pc[0], p2[1] - pc[1]);
+    const z1 = rho * (p1[2] - pc[2]), z2 = rho * (p2[2] - pc[2]);
+    const cc = vsPx(cam, s, pc[0] - c0[0], pc[1] - c0[1]), ex = cx + cc[0], ey = cy + cc[1], dz0 = pc[2] - c0[2];
+    let det = a1[0] * a2[1] - a1[1] * a2[0];
+    const hx = Math.hypot(a1[0], a2[0]) + 0.6, hy = Math.hypot(a1[1], a2[1]) + 0.6;
+    const xa = Math.max(0, Math.floor(ex - hx)), xb = Math.min(W - 1, Math.ceil(ex + hx));
+    const ya = Math.max(0, Math.floor(ey - hy)), yb = Math.min(H - 1, Math.ceil(ey + hy));
+    if (xa > xb || ya > yb) continue;
+    // nearly edge-on: half a pixel of thickness
+    const thin = Math.abs(det) < 0.5 * Math.max(Math.hypot(a1[0], a1[1]), Math.hypot(a2[0], a2[1]), 1);
+    if (thin) { const w = Math.hypot(a1[0], a1[1]) >= Math.hypot(a2[0], a2[1]) ? a1 : a2, l = Math.hypot(w[0], w[1]) || 1;
+      const nx = -w[1] / l, ny = w[0] / l; det = 0;
+      for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) {
+        const qx = x - ex, qy = y - ey, t = (qx * w[0] + qy * w[1]) / (l * l), d2 = qx * nx + qy * ny;
+        if (t < -1 || t > 1 || Math.abs(d2) > 0.75) continue;
+        vsPut(L, W, x, y, cx, cy, rt2, s, dz0 + t * (Math.hypot(a1[0], a1[1]) >= Math.hypot(a2[0], a2[1]) ? z1 : z2));
+      }
+      continue;
+    }
+    const i00 = a2[1] / det, i01 = -a2[0] / det, i10 = -a1[1] / det, i11 = a1[0] / det;
+    for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) {
+      const qx = x - ex, qy = y - ey, t1 = i00 * qx + i01 * qy, t2 = i10 * qx + i11 * qy;
+      if (t1 * t1 + t2 * t2 > 1) continue;
+      vsPut(L, W, x, y, cx, cy, rt2, s, dz0 + t1 * z1 + t2 * z2);
+    }
+  }
+  return L;
+}
+// the pinhole version of vsRender
+function vsRenderP(seat, A, cam, W, H, cx, cy, P) {
+  const L = new Uint8Array(W * H), f = P.f, zT = P.z, Tc = [P.ox * zT / f, P.oy * zT / f, zT];
+  const c0 = vsProj(A, cam, VS_SEATS[seat]), rt = f * VS_R / zT, rt2 = rt * rt, mmpx = zT / f;
+  const y0 = Math.max(0, Math.floor(cy - rt)), y1 = Math.min(H - 1, Math.ceil(cy + rt));
+  for (let y = y0; y <= y1; y++) for (let x = Math.max(0, Math.floor(cx - rt)); x <= Math.min(W - 1, Math.ceil(cx + rt)); x++) {
+    const dx = x - cx, dy = y - cy; if (dx * dx + dy * dy <= rt2) L[y * W + x] = 2;
+  }
+  // a ken point (its vsProj: right, up, depth) in the camera's frame: x right, y down, z ahead
+  const cc = q => [Tc[0] + (q[0] - c0[0]), Tc[1] - (q[1] - c0[1]), Tc[2] + (q[2] - c0[2])];
+  const pix = C => { const x = f * C[0] / C[2] - P.ox, y = f * C[1] / C[2] - P.oy; return [x * cam.cd - y * cam.sd, x * cam.sd + y * cam.cd] };
+  const D = vsDiscs(), ax = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  for (const d of D) {
+    const rho = d[4]; if (!(rho > 0)) continue;
+    const e1 = d[3] === 2 ? [1, 0, 0] : [0, 1, 0], e2 = d[3] === 2 ? [0, 1, 0] : [0, 0, 1];
+    const pc = vsProj(A, cam, [d[0], d[1], d[2]]), C = cc(pc); if (C[2] < 50) continue;
+    const q1 = vsProj(A, cam, [d[0] + e1[0], d[1] + e1[1], d[2] + e1[2]]), q2 = vsProj(A, cam, [d[0] + e2[0], d[1] + e2[1], d[2] + e2[2]]);
+    const v1 = [q1[0] - pc[0], -(q1[1] - pc[1]), q1[2] - pc[2]], v2 = [q2[0] - pc[0], -(q2[1] - pc[1]), q2[2] - pc[2]];
+    const J = (v, k) => (f / C[2]) * (v[k] - v[2] * C[k] / C[2]);
+    const r1 = [rho * J(v1, 0), rho * J(v1, 1)], r2 = [rho * J(v2, 0), rho * J(v2, 1)];
+    const a1 = [r1[0] * cam.cd - r1[1] * cam.sd, r1[0] * cam.sd + r1[1] * cam.cd], a2 = [r2[0] * cam.cd - r2[1] * cam.sd, r2[0] * cam.sd + r2[1] * cam.cd];
+    const z1 = rho * v1[2], z2 = rho * v2[2], c = pix(C), ex = cx + c[0], ey = cy + c[1];
+    let det = a1[0] * a2[1] - a1[1] * a2[0];
+    const hx = Math.hypot(a1[0], a2[0]) + 0.6, hy = Math.hypot(a1[1], a2[1]) + 0.6;
+    const xa = Math.max(0, Math.floor(ex - hx)), xb = Math.min(W - 1, Math.ceil(ex + hx));
+    const ya = Math.max(0, Math.floor(ey - hy)), yb = Math.min(H - 1, Math.ceil(ey + hy));
+    if (xa > xb || ya > yb) continue;
+    const put = (x, y, z) => {                         // z: the ken point's distance; the tama's near surface at this pixel
+      const i = y * W + x, dx = x - cx, dy = y - cy, q = dx * dx + dy * dy;
+      if (q > rt2) { L[i] = L[i] === 3 ? 3 : 1; return }
+      const front = zT - Math.sqrt(Math.max(0, VS_R * VS_R - q * mmpx * mmpx));
+      if (z < front - 0.5) L[i] = 3;
+    };
+    if (Math.abs(det) < 0.5 * Math.max(Math.hypot(a1[0], a1[1]), Math.hypot(a2[0], a2[1]), 1)) {
+      const big = Math.hypot(a1[0], a1[1]) >= Math.hypot(a2[0], a2[1]), w = big ? a1 : a2, l = Math.hypot(w[0], w[1]) || 1, zz = big ? z1 : z2;
+      const nx = -w[1] / l, ny = w[0] / l;
+      for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) {
+        const qx = x - ex, qy = y - ey, t = (qx * w[0] + qy * w[1]) / (l * l);
+        if (t < -1 || t > 1 || Math.abs(qx * nx + qy * ny) > 0.75) continue;
+        put(x, y, C[2] + t * zz);
+      }
+      continue;
+    }
+    const i00 = a2[1] / det, i01 = -a2[0] / det, i10 = -a1[1] / det, i11 = a1[0] / det;
+    for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) {
+      const qx = x - ex, qy = y - ey, t1 = i00 * qx + i01 * qy, t2 = i10 * qx + i11 * qy;
+      if (t1 * t1 + t2 * t2 > 1) continue;
+      put(x, y, C[2] + t1 * z1 + t2 * z2);
+    }
+  }
+  return L;
+}
+// a ken point at depth dz (mm, from the tama's centre): in front of the tama's near surface, or hidden by it
+function vsPut(L, W, x, y, cx, cy, rt2, s, dz) {
+  const i = y * W + x, dx = x - cx, dy = y - cy, q = dx * dx + dy * dy;
+  if (q > rt2) { L[i] = L[i] === 3 ? 3 : 1; return }
+  const front = -Math.sqrt(Math.max(0, VS_R * VS_R - q / (s * s)));     // the tama's surface toward the camera
+  if (dz < front - 0.5) L[i] = 3;
+}
+
+// ---- the match. obs: {W, H, dark, dim, tama: {x, y, r}}: video_end.js's masks of the frame (or of a window of it) and
+// the tama found there (px). How a pixel looks given what's drawn there: log-probabilities of [neither, dim, dark].
+const VS_LL = (() => {
+  const p = {0: [0.80, 0.10, 0.10], 1: [0.10, 0.22, 0.68], 2: [0.90, 0.07, 0.03], 3: [0.12, 0.25, 0.63]};
+  const o = {}; for (const k in p) o[k] = p[k].map(Math.log); return o;
+})();
+function vsScore(L, W, H, obs, ox, oy, bgDark) {
+  // L is a window of W x H whose (0,0) sits at the frame's (ox, oy)
+  const bg = bgDark != null ? [Math.log(Math.max(0.05, 1 - 2 * bgDark)), Math.log(Math.max(0.02, bgDark)), Math.log(Math.max(0.02, bgDark))] : VS_LL[0];
+  let sum = 0, n = 0;
+  const FW = obs.W, FH = obs.H, dk = obs.dark, dm = obs.dim;
+  for (let y = 0; y < H; y++) {
+    const fy = oy + y; if (fy < 0 || fy >= FH) continue;
+    for (let x = 0; x < W; x++) {
+      const fx = ox + x; if (fx < 0 || fx >= FW) continue;
+      const j = fy * FW + fx, k = dk[j] ? 2 : dm[j] ? 1 : 0, l = L[y * W + x];
+      sum += l === 0 ? bg[k] : VS_LL[l][k]; n++;
+    }
+  }
+  return {sum, n};
+}
+// how dark the frame is around the ken (its background's own darkness), from a ring 3 to 5 tama radii out
+function vsBgDark(obs) {
+  const t = obs.tama, r0 = 3 * t.r, r1 = 5 * t.r; let n = 0, d = 0;
+  for (let y = Math.max(0, Math.floor(t.y - r1)); y <= Math.min(obs.H - 1, t.y + r1); y += 2)
+    for (let x = Math.max(0, Math.floor(t.x - r1)); x <= Math.min(obs.W - 1, t.x + r1); x += 2) {
+      const q = Math.hypot(x - t.x, y - t.y); if (q < r0 || q > r1) continue;
+      n++; if (obs.dark[y * obs.W + x] || obs.dim[y * obs.W + x]) d++;
+    }
+  return n ? Math.min(0.45, Math.max(0.05, 0.5 * d / n)) : 0.1;
+}
+
+// the call: {seat, margin, theta, scores, feasible, sep}. seat '?' when the frame can't separate the seats the tilt allows.
+// opts: {down (rad), seats (to consider; default all the tilt allows), step (deg, 15), scales ([0.9,1,1.1]), shift (px, 2),
+//  theta (fixed, rad), minMargin (per tama area, VS_MIN_MARGIN)}
+const VS_MIN_MARGIN = 0.12;
+// a call of an edge overrides Ishi's Spike, so it asks more: a wider margin, from 2 frames of the stay at least
+const VS_MIN_MARGIN_EDGE = 0.2, VS_MIN_FRAMES_EDGE = 2;
+const VS_FOCAL = 1.29;
+const VS_R_WORK = 20;                                              // px: a bigger tama is read from a shrunk window                                             // focal length / the frame's short side (a guess)
+function vsCall(obs, kenX, kenZ, opts) {
+  opts = opts || {};
+  const A = vsAxes(kenX, kenZ), t = obs.tama;
+  // noTilt: every seat asked for, whatever the tilt allows (the camera alone, for tests)
+  const F = opts.noTilt ? {seats: (opts.seats || VS_SEAT_NAMES).slice(), up: vsFeasible(kenX, kenZ).up} : vsFeasible(kenX, kenZ, opts.seats);
+  const out = {seat: '?', margin: 0, theta: null, scores: {}, feasible: F.seats, up: F.up};
+  if (!F.seats.length || !t || !(t.r > 2)) return out;
+  if (F.seats.length === 1 && !opts.always) { out.seat = F.seats[0]; out.margin = Infinity; out.only = true; return out }
+  const bgDark = vsBgDark(obs), step = (opts.step || 15) * Math.PI / 180, scales = opts.scales || [0.9, 1, 1.1];
+  // a phone's own camera: focal length about 1.29 frame widths for a portrait video from the main (1x) lens (a guess from
+  // its field of view: about 42 deg across the short side). opts.focal 0 draws it as if from far away.
+  const focal = opts.focal === 0 ? 0 : opts.focal || VS_FOCAL * Math.min(obs.W, obs.H);
+  // a big tama (a phone close by): the same work on a window shrunk so the tama is VS_R_WORK px across its radius
+  if (!opts._sub && t.r > 1.2 * VS_R_WORK) {
+    const f = VS_R_WORK / t.r, R3 = Math.ceil(2.6 * t.r + 4 / f + 2), cx0 = Math.round(t.x) - R3, cy0 = Math.round(t.y) - R3, n = Math.ceil(2 * R3 * f) + 1;
+    const dark = new Uint8Array(n * n), dim = new Uint8Array(n * n);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const sx = Math.round(cx0 + (x + 0.5) / f), sy = Math.round(cy0 + (y + 0.5) / f);
+      if (sx < 0 || sy < 0 || sx >= obs.W || sy >= obs.H) continue;
+      const j = sy * obs.W + sx; dark[y * n + x] = obs.dark[j]; dim[y * n + x] = obs.dim[j];
+    }
+    const pc = obs.pc || [obs.W / 2, obs.H / 2];
+    const sub = {W: n, H: n, dark, dim, tama: {x: (t.x - cx0) * f - 0.5, y: (t.y - cy0) * f - 0.5, r: t.r * f}, pc: [(pc[0] - cx0) * f - 0.5, (pc[1] - cy0) * f - 0.5]};
+    const r = vsCall(sub, kenX, kenZ, Object.assign({}, opts, {_sub: true, focal: focal ? focal * f : 0}));
+    r.work = f; return r;
+  }
+  const pcx = obs.pc ? obs.pc[0] : obs.W / 2, pcy = obs.pc ? obs.pc[1] : obs.H / 2;
+  const sh = opts.shift == null ? 2 : opts.shift, half = Math.ceil(2.6 * t.r) + sh, W = 2 * half + 1;
+  const best = {};
+  for (const seat of F.seats) {
+    let b = {ll: -Infinity};
+    const tryTh = (th, scs, shm) => { const cam = vsCam(th, opts.down || 0), shv = shm == null ? sh : shm; let tb = -Infinity;
+      for (const sc of scs || scales) {
+        const s = sc * t.r / VS_R, P = focal ? {f: focal, z: focal * VS_R / (sc * t.r), ox: t.x - pcx, oy: t.y - pcy} : null;
+        const L = vsRender(seat, A, cam, s, W, W, half, half, P);
+        for (let dy = -shv; dy <= shv; dy++) for (let dx = -shv; dx <= shv; dx++) {
+          const r = vsScore(L, W, W, obs, Math.round(t.x) - half + dx, Math.round(t.y) - half + dy, bgDark);
+          if (r.sum > tb) tb = r.sum;
+          if (r.sum > b.ll) b = {ll: r.sum, theta: th, scale: sc, dx, dy, n: r.n};
+        }
+      }
+      return tb };
+    if (opts.theta != null) tryTh(opts.theta);
+    else {                                            // every heading at its found size, then the best 3 finely
+      const coarse = [];
+      for (let th = 0; th < 2 * Math.PI - 1e-9; th += step) coarse.push([tryTh(th, [1], 1), th]);
+      coarse.sort((p, q) => q[0] - p[0]);
+      for (const [, th] of coarse.slice(0, 3)) for (const d of [0, -step / 3, step / 3]) tryTh(th + d) }
+    best[seat] = b; out.scores[seat] = b.ll;
+  }
+  const ranked = F.seats.slice().sort((p, q) => best[q].ll - best[p].ll), a = best[ranked[0]], area = Math.PI * t.r * t.r;
+  out.margin = ranked.length > 1 ? (a.ll - best[ranked[1]].ll) / area : Infinity;
+  out.theta = a.theta; out.best = ranked[0]; out.fit = a;
+  const need = /^edge/.test(ranked[0]) ? (opts.minMarginEdge != null ? opts.minMarginEdge : VS_MIN_MARGIN_EDGE) : (opts.minMargin != null ? opts.minMargin : VS_MIN_MARGIN);
+  out.seat = out.margin >= need ? ranked[0] : '?';
+  out.sep = vsExpect(kenX, kenZ, a.theta, opts.down || 0).sep;
+  return out;
+}
+// a stay: its frames ([{obs, kenX, kenZ}], each as vsCall takes them), read as one. Each frame's seats are fitted on their
+// own and their log-likelihoods added; the margin is per tama area over all of them. A frame whose tama looks more than 15%
+// bigger or smaller than the stay's median is left out (the finder caught the hand or the string with it). The seats:
+// those the ken's tilt allows in any of the frames.
+function vsCallStay(frames, opts) {
+  opts = opts || {};
+  const ok = frames.filter(f => f && f.obs && f.obs.tama && f.obs.tama.r > 2);
+  const out = {seat: '?', margin: 0, n: 0, scores: {}, feasible: []};
+  if (!ok.length) return out;
+  const rs = ok.map(f => f.obs.tama.r).sort((p, q) => p - q), rm = rs[rs.length >> 1];
+  const keep = ok.filter(f => Math.abs(f.obs.tama.r - rm) <= 0.15 * rm);
+  const seats = [];
+  for (const f of keep) for (const k of (opts.noTilt ? (opts.seats || VS_SEAT_NAMES) : vsFeasible(f.kenX, f.kenZ, opts.seats).seats))
+    if (!seats.includes(k)) seats.push(k);
+  out.feasible = seats; out.n = keep.length;
+  if (!seats.length) return out;
+  if (seats.length === 1) { out.seat = seats[0]; out.margin = Infinity; out.only = true; return out }
+  let area = 0;
+  for (const f of keep) {
+    const r = vsCall(f.obs, f.kenX, f.kenZ, Object.assign({}, opts, {noTilt: true, seats, always: true, minMargin: -1e9}));
+    for (const k of seats) out.scores[k] = (out.scores[k] || 0) + r.scores[k];
+    area += Math.PI * f.obs.tama.r * f.obs.tama.r;
+  }
+  const rk = seats.slice().sort((p, q) => out.scores[q] - out.scores[p]);
+  out.best = rk[0]; out.margin = (out.scores[rk[0]] - out.scores[rk[1]]) / area;
+  const edge = /^edge/.test(rk[0]), need = edge ? (opts.minMarginEdge != null ? opts.minMarginEdge : VS_MIN_MARGIN_EDGE) : (opts.minMargin != null ? opts.minMargin : VS_MIN_MARGIN);
+  out.seat = out.margin >= need && (!edge || keep.length >= (opts.minFramesEdge != null ? opts.minFramesEdge : VS_MIN_FRAMES_EDGE)) ? rk[0] : '?';
+  return out;
+}
+// ---- in the page: a landing's stay, read from the clip. v: the clip's <video>; p: the plan's try (p.a its item, p.h its
+// knock, p.end when its card ends); rp: its replay ({sum: {land}, pts}: each point [t ms, phase, tama x, y, z, the ken's X
+// x100 (3), its Z x100 (3)], as Ishi sends it). Frames 0.3 to 0.75 s after the knock (before opts.until, else p.end), 360 px
+// across, the tama found as video_end.js finds it (veRead "on"), its circle fitted to its outline, the ken's axes from the
+// replay at the same moment. The answer: vsCallStay's ({seat, margin, n, best, scores, feasible}), with frames and times;
+// null when there's nothing the video can add: no replay or knock, a stay that isn't spike-up, a tilt that rules both
+// edges out, or under 2 frames with the tama on the ken. It never throws.
+// opts: as vsCallStay's, and grab(v, t, W, H) (a stand-in for the page's seek-and-draw, for tests).
+const VS_ACROSS = 360;                                             // px across the frame's short side
+const VS_MEM = {clip: '', W: 0, rs: [], still: null};             // what sits still in this clip, at that size
+let vsCv = null, vsG = null;
+async function vsGrab(v, t, W, H) {
+  if (!vsCv) { vsCv = document.createElement('canvas'); vsG = null }
+  if (vsCv.width !== W || vsCv.height !== H || !vsG) { vsCv.width = W; vsCv.height = H; vsG = vsCv.getContext('2d', {willReadFrequently: true}) }
+  if (!(await veSeek(v, t))) return null;
+  vsG.drawImage(v, 0, 0, W, H);
+  return vsG.getImageData(0, 0, W, H).data;
+}
+// the ken's axes at replay time tms (ms from its start): {X, Z} (x100, as sent), or null past its ends
+function vsAxesAt(rp, tms) {
+  const P = rp && rp.pts; if (!P || !P.length || !(P[0].length >= 11)) return null;
+  if (tms < P[0][0] - 30 || tms > P[P.length - 1][0] + 30) return null;
+  let a = P[0], b = P[P.length - 1];
+  for (let i = 0; i + 1 < P.length; i++) if (P[i][0] <= tms && P[i + 1][0] >= tms) { a = P[i]; b = P[i + 1]; break }
+  const f = b[0] > a[0] ? Math.max(0, Math.min(1, (tms - a[0]) / (b[0] - a[0]))) : 0, L = k => a[k] + f * (b[k] - a[k]);
+  return {X: [L(5), L(6), L(7)], Z: [L(8), L(9), L(10)]};
+}
+// the tama's circle from its outline: its grey's edge where it meets the background (not where the ken covers it),
+// fitted (least squares, once more without the worst points). Kept only if it agrees with the blob it started from.
+function vsFitTama(m, W, H, b) {
+  const r0 = b.r, R = Math.ceil(1.7 * r0), x0 = Math.max(1, Math.round(b.x - R)), x1 = Math.min(W - 2, Math.round(b.x + R));
+  const y0 = Math.max(1, Math.round(b.y - R)), y1 = Math.min(H - 2, Math.round(b.y + R)), g = m.grey, dk = m.dim;
+  const seen = new Uint8Array(W * H), st = [];
+  let s0 = Math.round(b.y) * W + Math.round(b.x);
+  if (!g[s0]) { let best = 1e9; for (let y = Math.round(b.y - 0.5 * r0); y <= b.y + 0.5 * r0; y++) for (let x = Math.round(b.x - 0.5 * r0); x <= b.x + 0.5 * r0; x++) {
+    if (x < 0 || y < 0 || x >= W || y >= H || !g[y * W + x]) continue; const d = Math.hypot(x - b.x, y - b.y); if (d < best) { best = d; s0 = y * W + x } } }
+  if (!g[s0]) return {x: b.x, y: b.y, r: b.r, fit: false};
+  seen[s0] = 1; st.push(s0);
+  const pts = [];
+  while (st.length) {
+    const q = st.pop(), x = q % W, y = (q - x) / W;
+    let edge = false, nearKen = false;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const xx = x + dx, yy = y + dy, j = yy * W + xx;
+      if (xx < x0 || xx > x1 || yy < y0 || yy > y1) { continue }
+      if (g[j]) { if (!seen[j]) { seen[j] = 1; st.push(j) } } else edge = true;
+    }
+    if (!edge || x <= x0 || x >= x1 || y <= y0 || y >= y1) continue;
+    for (let dy = -2; dy <= 2 && !nearKen; dy++) for (let dx = -2; dx <= 2; dx++) if (dk[(y + dy) * W + x + dx]) { nearKen = true; break }
+    if (!nearKen) pts.push([x, y]);
+  }
+  const fit = P => {                                  // x^2 + y^2 + D x + E y + F = 0
+    let a = [0, 0, 0, 0, 0, 0, 0, 0, 0], v = [0, 0, 0];
+    for (const [x, y] of P) { const r = [x, y, 1], z = -(x * x + y * y); for (let i = 0; i < 3; i++) { v[i] += r[i] * z; for (let j = 0; j < 3; j++) a[3 * i + j] += r[i] * r[j] } }
+    const d3 = M => M[0] * (M[4] * M[8] - M[5] * M[7]) - M[1] * (M[3] * M[8] - M[5] * M[6]) + M[2] * (M[3] * M[7] - M[4] * M[6]);
+    const D = d3(a); if (Math.abs(D) < 1e-9) return null;
+    const sol = [0, 1, 2].map(k => { const M = a.slice(); for (let i = 0; i < 3; i++) M[3 * i + k] = v[i]; return d3(M) / D });
+    const cx = -sol[0] / 2, cy = -sol[1] / 2, rr = cx * cx + cy * cy - sol[2];
+    return rr > 0 ? {x: cx, y: cy, r: Math.sqrt(rr)} : null;
+  };
+  if (pts.length < 12) return {x: b.x, y: b.y, r: b.r, fit: false};
+  let c = fit(pts); if (!c) return {x: b.x, y: b.y, r: b.r, fit: false};
+  const res = pts.map(([x, y]) => Math.abs(Math.hypot(x - c.x, y - c.y) - c.r)), lim = Math.max(1.5, 0.08 * c.r);
+  const P2 = pts.filter((q, i) => res[i] <= lim); if (P2.length >= 12) c = fit(P2) || c;
+  if (!(c.r >= 0.75 * r0 && c.r <= 1.5 * r0) || Math.hypot(c.x - b.x, c.y - b.y) > 0.6 * r0) return {x: b.x, y: b.y, r: b.r, fit: false};
+  return {x: c.x, y: c.y, r: c.r, fit: true, n: P2.length};
+}
+async function vsReadStay(v, p, rp, opts) {
+  try {
+    opts = opts || {};
+    if (!v || !p || p.h == null || !rp) return null;
+    const land = rp.sum && rp.sum.land != null ? rp.sum.land : rp.land; if (!(land >= 0)) return null;
+    const a0 = vsAxesAt(rp, land + 300); if (!a0) return null;
+    const F0 = vsFeasible(a0.X, a0.Z, opts.seats);
+    if (!F0.seats.includes('spike') || !(F0.seats.includes('edge0') || F0.seats.includes('edge1'))) return null;
+    const dur = v.duration || Infinity, until = opts.until != null ? opts.until : p.end != null ? p.end : p.h + 0.8;
+    const ts = [0.3, 0.45, 0.6, 0.75].map(d => p.h + d).filter(t => t < until - 0.05 && t < dur - 0.03);
+    if (ts.length < 2) return null;
+    const vw = v.videoWidth, vh = v.videoHeight; if (!vw || !vh) return null;
+    const k = VS_ACROSS / Math.min(vw, vh), W = Math.round(vw * k), H = Math.round(vh * k), grab = opts.grab || vsGrab;
+    const clip = (v.currentSrc || v.src || '') + '|' + W;
+    if (VS_MEM.clip !== clip) {                       // a new clip (or size): what sits still in it, from 3 frames across it
+      VS_MEM.clip = clip; VS_MEM.W = W; VS_MEM.rs = []; VS_MEM.still = null;
+      const fr = []; for (const f of [0.15, 0.5, 0.85]) { const px = await grab(v, f * (isFinite(dur) ? dur : p.h + 1), W, H); if (px) fr.push(px.slice ? px.slice() : px) }
+      if (fr.length) veLearn(fr, W, H, VS_MEM);
+    }
+    const frames = [];
+    for (const t of ts) {
+      const px = await grab(v, t, W, H); if (!px) continue;
+      const rd = veRead(px, W, H, VS_MEM); if (!rd.on || !rd.ball) continue;
+      VS_MEM.rs.push(rd.ball.r);
+      const ax = vsAxesAt(rp, land + (t - p.h) * 1000); if (!ax) continue;
+      const m = veMasks(px, W, H), tama = vsFitTama(m, W, H, rd.ball);
+      frames.push({obs: {W, H, dark: m.dark, dim: m.dim, tama}, kenX: ax.X, kenZ: ax.Z, t});
+    }
+    if (frames.length < 2) return null;
+    const r = vsCallStay(frames, opts);
+    r.frames = frames.length; r.times = frames.map(f => Math.round(f.t * 1000) / 1000);
+    return r;
+  } catch (e) { return null }
+}
+// ---- the card's words when the video puts the tama somewhere other than Ishi did: {title, sub}, or null when nothing
+// changes. item: the try (k, cup, stp: its earlier landings). hold (optional, s): how long the tama stayed; a Bird is held
+// still 3 s (the register), so a shorter known hold is an edge landing, not a Bird.
+function vsWords(seat, item, hold) {
+  if (!item || !/^edge[01]$/.test(seat || '') || item.k !== 1) return null;
+  const cup = seat === 'edge0' ? 'big' : 'small', after = item.stp && item.stp.length ? item.stp.length : 0;
+  if (!after && (hold == null || hold >= 3)) return {title: 'Bird!', sub: 'On the ' + cup + ' cup’s edge'};
+  return {title: (cup === 'big' ? 'Big' : 'Small') + ' cup edge!', sub: (after ? 'After ' + after + (after === 1 ? ' landing, the' : ' landings, the') : 'The') +
+    ' tama on the ' + cup + ' cup’s edge, against the spike'};
+}
+if (typeof module !== 'undefined' && module.exports)
+  module.exports = {vsReadStay, vsWords, vsFitTama, vsAxesAt, VS_MEM, VS_ACROSS, VS_MIN_MARGIN_EDGE, VS_FOCAL, vsRenderP, vsCallStay, VS_R, VS_SEATS, VS_SEAT_NAMES, VS_MIN_MARGIN, vsEdge, vsAxes, vsCam, vsProj, vsPx, vsExpect, vsFeasible, vsRender, vsScore, vsCall, vsSarR, vsHandleR, vsSpikeR, vsDiscs};
+
+// video_find.js -- the tama in one frame of the clip, for the trail (CodeGen, Dec 22; SETUP "Dec 22, 9:25 PM",
+// item 3). Plain JS, no libraries; runs in Safari on an iPhone, and in Node for the test (it takes plain RGBA).
+//
+// const F = vtFinder(W, H)   one per clip, for W x H frames (tested at 360 x 640, half the clips' 720 x 1280)
+// F.learn(frames)            W x H RGBA frames spread across the clip, the tama in sight in most (5 to 9; a second
+//                            after a landing is a good time): learns the tama's radius, F.r0, and what sits still
+// F.find(px, t)              the tama's candidates in one W x H RGBA frame, best first: [{x, y, r, s, d}] (pixels;
+//                            s from 0 to 1, d the disc's share of grey); none before learn(). t isn't used.
+// F.r0                       the tama's radius in pixels once learned, else 0
+//
+// How, in each frame:
+//  - grey, as video_end.js: a pixel's three colours within a share of each other (their spread over the brightest),
+//    that share under the wall's own less 0.035 (the wall measured in the frame at its right edge, veSat's way), and
+//    neither dark (60) nor white (228). Shade keeps a surface's share, so the wall in shadow stays out:
+//    on IMG_7959 the tama measured 0.07, the wall and its shadow 0.15 to 0.21 (an RGB or Lab band let them in).
+//  - round and alone: at each spot, the share of grey in a square inside a disc of the tama's radius, less the share
+//    in a ring round it (1.25 to 1.8 radii), from one running sum of the grey (a few operations a pixel). A lone tama
+//    scores near 1; a grey wall, a stripe or the string scores low. The best spots, 1.5 radii apart, are centred on
+//    their grey and scored on the disc itself: s, the disc's share less the ring's, or less the ring's two opposite
+//    eighths if they're greyer (a strip of door or wall running through the spot; a strip slides, so it never
+//    looks still). Sizes from 0.7 to 2 times the learned radius.
+//  - nothing within 12% of a side or 3% of the top or bottom (a door there), as video_end.js: no grey counts there,
+//    and a spot's whole disc must be inside (a strip of white door just inside the margin, about a radius wide,
+//    scored 0.5 on IMG_7966 otherwise); nothing where a grey blob sat still in the learned frames.
+// learn(): for each radius from 2% to 7% of the frame's short side, the spots in each frame, less those found in the
+// same place in half the frames or more (2 at least): what sits still. F.r0 is the radius whose best moving spots
+// score highest in the best third of the frames (ties to the larger); F.still, what sat still at that radius. Then
+// the tama's own grey from those frames' best spots (F.capSat, F.capMx): find() counts no greyer-looking pixel that
+// is more coloured or brighter than the tama is.
+'use strict';
+const VT_GREY_LO = 60, VT_GREY_HI = 228;                          // as video_end.js: neither dark nor white
+const VT_SAT_LO = 0.11, VT_SAT_HI = 0.16, VT_SAT_GAP = 0.035;      // its grey: under the wall's share by this much
+const VT_SIDE = 0.12, VT_END = 0.03;                              // nothing this near a side, or the top or bottom
+const VT_IN = 0.7, VT_R1 = 1.25, VT_R2 = 1.8;                     // the inner square's half-side, the ring, in radii
+const VT_D_MIN = 0.45, VT_S_MIN = 0.25;                           // a spot: this share of grey, this score
+const VT_N = 6;                                                   // candidates returned
+const VT_SIZES = [0.82, 1, 1.18, 1.35];                           // find(): of 0.85 r0, the radii each spot is scored at
+const VT_SIZES_NEAR = [0.8, 1, 1.2, 1.35];                        // and of 1.5 r0, for a tama held up to the camera
+const VT_R_LO = 0.02, VT_R_HI = 0.07, VT_R_STEP = 1.08;           // the radii tried by learn(), of the short side
+const VT_CAP_SAT = 0.03, VT_CAP_MX = 25;                          // over the tama's learned median share; its 90th brightness
+
+// the wall's share of colour (its spread over its brightest), at the frame's right edge: the grey to stay under
+function vtSat(px, W, H) {
+  const v = [];
+  for (let y = Math.round(0.08 * H); y < 0.5 * H; y += 2)
+    for (let x = Math.round(0.86 * W); x < 0.97 * W; x += 2) {
+      const j = (y * W + x) * 4, r = px[j], g = px[j + 1], b = px[j + 2];
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      if (mx > 100) v.push((mx - mn) / mx);
+    }
+  if (v.length < 20) return VT_SAT_LO;
+  v.sort((p, q) => p - q);
+  return Math.min(VT_SAT_HI, Math.max(VT_SAT_LO, v[v.length >> 1] - VT_SAT_GAP));
+}
+
+function vtFinder(W, H) {
+  const W1 = W + 1, grey = new Uint8Array(W * H), I = new Int32Array(W1 * (H + 1)), secN = new Int32Array(8), secG = new Int32Array(8);
+  const X0 = Math.ceil(VT_SIDE * W), X1 = Math.floor((1 - VT_SIDE) * W), Y0 = Math.ceil(VT_END * H), Y1 = Math.floor((1 - VT_END) * H);
+  const F = {W, H, r0: 0, still: [], sat: 0, learn, find, mask, spots};
+
+  // the grey mask, and its running sum: I[y][x] = grey pixels above and left of (x, y)
+  function mask(px) {
+    const sat = F.sat = Math.min(vtSat(px, W, H), F.capSat || 1), hi = F.capMx || VT_GREY_HI;
+    for (let y = 0; y < H; y++) {
+      let row = 0, i = y * W, j = i * 4, k = (y + 1) * W1 + 1, kp = y * W1 + 1;
+      for (let x = 0; x < W; x++, i++, j += 4, k++, kp++) {
+        const r = px[j], g = px[j + 1], b = px[j + 2];
+        const mx = r > g ? (r > b ? r : b) : (g > b ? g : b), mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+        const m = x >= X0 && x < X1 && y >= Y0 && y < Y1 && mx >= VT_GREY_LO && mx <= hi && mx - mn <= sat * mx ? 1 : 0;
+        grey[i] = m; row += m; I[k] = I[kp] + row;
+      }
+    }
+  }
+  // grey pixels, and all pixels, in the square of half-side h round (x, y), clipped to the frame
+  let boxN = 0;
+  function box(x, y, h) {
+    let x0 = x - h, y0 = y - h, x1 = x + h + 1, y1 = y + h + 1;
+    if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x1 > W) x1 = W; if (y1 > H) y1 = H;
+    boxN = (x1 - x0) * (y1 - y0);
+    return I[y1 * W1 + x1] - I[y0 * W1 + x1] - I[y1 * W1 + x0] + I[y0 * W1 + x0];
+  }
+  // the best spots for radius r, at most nmax, 1.5 r apart: [{x, y, sc}]
+  function spots(r, nmax) {
+    const a = Math.max(1, Math.round(VT_IN * r)), b1 = Math.round(VT_R1 * r), b2 = Math.max(b1 + 1, Math.round(VT_R2 * r));
+    const st = Math.max(1, Math.round(r / 4)), got = [], e = Math.ceil(r);
+    for (let y = Y0 + e; y < Y1 - e; y += st)                    // the whole disc inside the margins: a strip of door
+      for (let x = X0 + e; x < X1 - e; x += st) {                // just inside one scores 0.5 otherwise
+        const D = box(x, y, a) / boxN;
+        if (D < VT_D_MIN) continue;
+        const g2 = box(x, y, b2), n2 = boxN, g1 = box(x, y, b1), n1 = boxN;
+        const sc = D - (n2 > n1 ? (g2 - g1) / (n2 - n1) : 0);
+        if (sc >= VT_S_MIN) got.push({x, y, sc});
+      }
+    got.sort((p, q) => q.sc - p.sc);
+    const out = [], d2 = (1.5 * r) * (1.5 * r);
+    for (const c of got) {
+      let ok = true;
+      for (const o of out) if ((o.x - c.x) * (o.x - c.x) + (o.y - c.y) * (o.y - c.y) < d2) { ok = false; break }
+      if (ok) { out.push(c); if (out.length >= nmax) break }
+    }
+    return out;
+  }
+  // a spot centred on its grey (twice), then scored on the disc: s, the disc's share of grey less the ring's
+  function refine(c, r) {
+    let cx = c.x, cy = c.y;
+    const rr = r * r;
+    for (let it = 0; it < 2; it++) {
+      let sx = 0, sy = 0, sn = 0;
+      const x0 = Math.max(0, Math.floor(cx - r)), x1 = Math.min(W - 1, Math.ceil(cx + r));
+      const y0 = Math.max(0, Math.floor(cy - r)), y1 = Math.min(H - 1, Math.ceil(cy + r));
+      for (let y = y0; y <= y1; y++)
+        for (let x = x0; x <= x1; x++)
+          if (grey[y * W + x] && (x - cx) * (x - cx) + (y - cy) * (y - cy) <= rr) { sx += x; sy += y; sn++ }
+      if (sn) { cx = sx / sn; cy = sy / sn }
+    }
+    const R = Math.ceil(VT_R2 * r), q1 = VT_R1 * VT_R1 * rr, q2 = VT_R2 * VT_R2 * rr;
+    let dn = 0, dg = 0;
+    secN.fill(0); secG.fill(0);
+    const x0 = Math.max(0, Math.floor(cx - R)), x1 = Math.min(W - 1, Math.ceil(cx + R));
+    const y0 = Math.max(0, Math.floor(cy - R)), y1 = Math.min(H - 1, Math.ceil(cy + R));
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) {
+        const dx = x - cx, dy = y - cy, d = dx * dx + dy * dy, g = grey[y * W + x];
+        if (d <= rr) { dn++; dg += g; continue }
+        if (d <= q1 || d > q2) continue;
+        const ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;   // the ring's eighth: 0 to 7, opposite ones 4 apart
+        const o = dy >= 0 ? (dx >= 0 ? (ax >= ay ? 0 : 1) : (ay > ax ? 2 : 3)) : (dx < 0 ? (ax >= ay ? 4 : 5) : (ay > ax ? 6 : 7));
+        secN[o]++; secG[o] += g;
+      }
+    let rn = 0, rg = 0, pair = 0;
+    for (let o = 0; o < 8; o++) { rn += secN[o]; rg += secG[o] }
+    for (let o = 0; o < 4; o++) { const n2 = secN[o] + secN[o + 4]; if (n2) pair = Math.max(pair, (secG[o] + secG[o + 4]) / n2) }
+    const D = dn ? dg / dn : 0, A = rn ? rg / rn : 0;
+    return {x: cx, y: cy, r, s: Math.max(0, Math.min(1, D - Math.max(A, pair))), d: D};
+  }
+  const near = (c, list, d) => list.some(o => (o.x - c.x) * (o.x - c.x) + (o.y - c.y) * (o.y - c.y) < d * d);
+  // the frame's candidates at radius r (mask() done): refined, still spots left out, best first. With sizes, each
+  // spot is scored at each of those radii (the tama nearer the camera or further away) and keeps its best.
+  function cands(r, still, n, sizes) {
+    const out = [];
+    for (const p of spots(r, 2 * n)) {
+      let c = null;
+      for (const k of sizes || [1]) { const q = refine(p, k * r); if (!c || q.s > c.s) c = q }
+      if (c.s < VT_S_MIN || c.d < VT_D_MIN || near(c, still, 0.5 * r) || near(c, out, r)) continue;
+      out.push(c);
+    }
+    out.sort((p, q) => q.s - p.s);
+    return out.slice(0, n);
+  }
+  // two passes: spots a little under the learned size, scored at 0.7 to 1.15 of it, and spots at 1.5 times it, scored
+  // at 1.2 to 2: the tama's size in the picture changes with its distance from the camera, about twofold in a clip
+  // when a catch is held up to it (IMG_7981: r0 12 px at 360, about 25 on the spike held up; chat, SETUP 10:05 PM)
+  function find(px, t) {
+    if (!F.r0) return [];
+    mask(px);
+    const all = cands(0.85 * F.r0, F.still, VT_N, VT_SIZES).concat(cands(1.5 * F.r0, F.still, VT_N, VT_SIZES_NEAR));
+    all.sort((p, q) => q.s - p.s);
+    const out = [];
+    for (const c of all) if (!near(c, out, 0.8 * Math.min(c.r, F.r0))) { out.push(c); if (out.length >= VT_N) break }
+    return out;
+  }
+  // spots found in the same place in half the frames or more (2 at least): they sit still
+  function stillOf(sets, r) {
+    const need = Math.max(2, Math.ceil(0.5 * sets.length)), still = [];
+    sets.forEach((S, i) => {
+      for (const b of S) {
+        let k = 1;
+        sets.forEach((T, j) => { if (j !== i && near(b, T, 0.3 * r)) k++ });
+        if (k >= need && !near(b, still, 0.5 * r)) still.push({x: b.x, y: b.y});
+      }
+    });
+    return still;
+  }
+  function learn(frames) {
+    const S = Math.min(W, H), rs = [];
+    for (let r = VT_R_LO * S; r <= VT_R_HI * S; r *= VT_R_STEP) rs.push(r);
+    const sets = rs.map(() => []);
+    for (const px of frames) { mask(px); rs.forEach((r, i) => sets[i].push(cands(r, [], 8))) }
+    // a radius's score: the mean of its best third of the frames (the tama is out of sight in some; small grey bits
+    // score 0.5 to 0.7 in every frame at a small radius, which a median rewards). The largest radius within 0.02 of
+    // the best wins: the disc-less-ring score favours a radius a little under the tama's own.
+    const stat = [], stills = [], top = Math.max(1, Math.ceil(frames.length / 3));
+    F.table = [];
+    rs.forEach((r, i) => {
+      const still = stillOf(sets[i], r);
+      const tops = sets[i].map(S => { const c = S.find(c => !near(c, still, 0.5 * r)); return c ? c.s : 0 }).sort((p, q) => q - p);
+      const v = tops.length ? tops.slice(0, top).reduce((a, b) => a + b, 0) / Math.min(top, tops.length) : 0;
+      stat.push(v); stills.push(still);
+      F.table.push([+r.toFixed(1), +v.toFixed(3), still.length, tops.map(x => +x.toFixed(2))]);
+    });
+    const best = Math.max(0, ...stat);
+    let k = -1;
+    stat.forEach((v, i) => { if (best > 0 && v >= best - 0.02) k = i });
+    F.r0 = k >= 0 ? rs[k] : 0; F.still = k >= 0 ? stills[k] : []; F.score = k >= 0 ? stat[k] : 0;
+    // the tama's own grey, from its best third of frames at that radius: its colour share at the median plus 0.03, its
+    // brightness at the 90th in a hundred plus 25. A bright patch of wall in a gap of the player's outline passed the wall's rule
+    // (IMG_7959: 0.13 to 0.14 there, the right edge's 0.18 less 0.035 letting in up to 0.143, brightness 205);
+    // the tama there is 0.075 and 124 (90%: 0.116, 141). The light tints it differently in each clip (IMG_7966: 0.10
+    // to 0.13), so it's learned, not fixed. The median, not the 90th (Dec 22 night): the 90th moved with the frames it
+    // learned from (the page's learn frames against the test's: up to 0.023), and on IMG_7978 the page's 0.154 let in
+    // a patch of wall at 0.136 to 0.149 that the trail then followed after a bounce-out. The median moves about 0.005.
+    F.capSat = 0; F.capMx = 0;
+    if (k >= 0) {
+      const r = rs[k], best = sets[k].map((S, i) => ({i, c: S.find(c => !near(c, F.still, 0.5 * r))})).filter(o => o.c && o.c.s >= 0.6)
+        .sort((p, q) => q.c.s - p.c.s).slice(0, Math.max(1, Math.ceil(frames.length / 3)));
+      const sv = [], mv = [];
+      for (const {i, c} of best) {
+        const px = frames[i], sat = vtSat(px, W, H), q = 0.8 * c.r;
+        for (let y = Math.max(0, Math.floor(c.y - q)); y <= Math.min(H - 1, Math.ceil(c.y + q)); y++)
+          for (let x = Math.max(0, Math.floor(c.x - q)); x <= Math.min(W - 1, Math.ceil(c.x + q)); x++) {
+            if ((x - c.x) * (x - c.x) + (y - c.y) * (y - c.y) > q * q) continue;
+            const j = (y * W + x) * 4, rr = px[j], g = px[j + 1], b = px[j + 2];
+            const mx = Math.max(rr, g, b), mn = Math.min(rr, g, b);
+            if (mx >= VT_GREY_LO && mx <= VT_GREY_HI && mx - mn <= sat * mx) { sv.push((mx - mn) / mx); mv.push(mx) }
+          }
+      }
+      if (sv.length >= 50) {
+        sv.sort((p, q) => p - q); mv.sort((p, q) => p - q);
+        F.capSat = Math.max(0.06, sv[Math.floor(0.5 * sv.length)] + VT_CAP_SAT);
+        F.capMx = Math.min(VT_GREY_HI, Math.max(150, mv[Math.floor(0.9 * mv.length)] + VT_CAP_MX));
+      }
+    }
+    return F.r0;
+  }
+  return F;
+}
+if (typeof module !== 'undefined') module.exports = {vtFinder, vtSat, VT_N};
+
+// video_trail.js -- the tama's path on the clip, as red dots that build up as it plays (page build 65; Dec 22,
+// "Use video to enhance tracking": the video and the sensors together, "the trail can't disagree"). Plain JS: in the
+// page after video_core.js and video_end.js (make_web.py), and in Node for its tests (vtFuse takes plain numbers).
+//
+// For each try with Ishi's replay (VDH.replay: the tama's centre relative to the ken through the try, in mm, gravity
+// down, turned to the try's own heading; its free flight from sum.rel to sum.land) and a knock in the clip (p.h, its
+// landing or its impact on a cup), every frame of the try is read small, and the tama's candidates in it found
+// (vtFinder, CodeGen's, when the page has it; else vtStandIn, from video_end.js's grey-blob reading). Then:
+//  - the free flight: with the string slack the tama falls freely whatever the ken does, so in the picture it's a
+//    parabola, gravity known from the tama's own size (62 mm). Ishi's replay says when the flight starts and ends;
+//    the candidates that fit one parabola (RANSAC, then least squares) say where it is. Candidates that don't fit
+//    are something else.
+//  - the rest of the try: the candidates that agree with each other and with how far the replay says the tama can
+//    move in the time (plus the ken's own movement), chained outwards from the flight's ends.
+//  - the frames between those finds: the replay's own path there, seen from the camera's side (its heading fitted
+//    to the finds, with the ken's own place in the picture as a smooth path) and pinned to the finds on both sides,
+//    so the trail meets every find and every handoff: video to replay, replay to the flight's parabola.
+//  - past the last find, the replay carries the trail on for 0.3 s at most, drawn as less sure.
+// A try without a knock in the clip, or without a replay, gets no trail.
+'use strict';
+const VT_G = 9810, VT_R_MM = 31;                  // gravity (mm/s²); the tama's radius (mm)
+const VT_LONG = 360;                              // the frames' long side (px), as video_end.js reads them
+const VT_PRE = 0.1, VT_POST = 0.1;                // read this much before the replay's first point and after its last (s)
+const VT_FLY_PAD = 0.01;                          // candidates this near the flight count for its fit (s): only its own frames (before it the string pulls, after it the ken holds)
+const VT_FLY_AROUND = 0.1;                        // every frame is read over the flight and this much either side (s)
+const VT_MIN_IN = 3;                              // a flight's parabola needs this many frames that agree with it
+const VT_ONE_SIDE = 0.3;                          // a trail carries on past its last find this long at most (s)
+const VT_LONG_GAP = 0.1;                          // a filled stretch longer than this is drawn as less sure (s)
+const VT_KNOT = 0.2;                              // the ken's own place in the picture: a knot every 0.2 s
+const VT_KEN_SMOOTH = 0.05;                       // how smooth that path is held (a weak hold: hands move fast)
+const VT_V_KEN = 1500;                            // how fast the ken itself may move, for the step between finds (mm/s)
+const VT_KEN_V_CAP = 300, VT_KEN_H_CAP = 400;     // and how far, up and down, and across (mm)
+const VT_V_MAX = 9000;                            // no toss leaves faster than this (mm/s)
+const VT_DOT_FPS = 60;                            // at most this many dots a second
+
+function vtMed(A) { const b = [...A].sort((x, y) => x - y); return b[b.length >> 1] }
+// ---- the replay: its point at a time (replay ms), by straight lines between its points: [x, y, z, phase]
+function vtAt(rep, t) {
+  const P = rep.pts, n = P.length;
+  if (t <= P[0][0]) return [P[0][2], P[0][3], P[0][4], P[0][1]];
+  if (t >= P[n - 1][0]) return [P[n - 1][2], P[n - 1][3], P[n - 1][4], P[n - 1][1]];
+  let lo = 0, hi = n - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P[m][0] <= t) lo = m; else hi = m }
+  const a = P[lo], b = P[hi], u = (t - a[0]) / Math.max(1, b[0] - a[0]);
+  return [a[2] + (b[2] - a[2]) * u, a[3] + (b[3] - a[3]) * u, a[4] + (b[4] - a[4]) * u, u < 0.5 ? a[1] : b[1]];
+}
+// the replay on the clip's clock: its knock (sum.land) at the clip's knock (hit, clip s). {k0: clip s at replay 0,
+// c0, c1: its first and last points, cR, cL: its free flight (fly: one long enough to fit)}
+function vtAlign(rep, hit) {
+  const S = rep.sum || {}, P = rep.pts, k0 = hit - S.land / 1000;
+  const cR = S.rel >= 0 && S.rel < S.land ? k0 + S.rel / 1000 : null, cL = cR != null ? hit : null;
+  return {k0, c0: k0 + P[0][0] / 1000, c1: k0 + P[P.length - 1][0] / 1000, cR, cL, fly: cR != null && cL - cR >= 0.08};
+}
+// the frames to read: about VT_READ_FLY a second over the flight and VT_FLY_AROUND either side, VT_READ_ELSE elsewhere
+// (each a whole frame of the clip). A frame is shown from k/fps to (k+1)/fps: it's read at its middle and timed at its
+// start, when it was filmed. Seeking is what takes the time on a phone, so this reads what the trail needs and no more.
+const VT_READ_FLY = 30, VT_READ_ELSE = 12;
+function vtTimes(c0, c1, fps, cR, cL, all) {
+  const out = [], a = all ? 1 : Math.max(1, Math.round(fps / VT_READ_FLY)), b = all ? 1 : Math.max(1, Math.round(fps / VT_READ_ELSE));
+  for (let k = Math.max(0, Math.ceil(c0 * fps - 1e-6)); k / fps <= c1 + 1e-9; k++) {
+    const t = k / fps, near = cR != null && t >= cR - VT_FLY_AROUND && t <= cL + VT_FLY_AROUND;
+    if (near ? k % a === 0 : k % b === 0) out.push(t);
+  }
+  return out;
+}
+
+// ---- the stand-in finder (until the page has CodeGen's vtFinder): video_end.js's grey mask, worn by 2 px; a tama is
+// a grey shape of the tama's width (a blurred one is longer, never wider), not one of the clip's still grey things
+// (veLearn), not at a side of the picture (VE_SIDE: a door, a corner) or its top or bottom 3%, and it scores more for
+// being round, solid and moving (against the frame read just before)
+function vtStandIn(W, H) {
+  const sc = Math.max(W, H) / VT_LONG, mem = {still: [], rs: []};
+  let prev = null, prevT = -9;
+  const F = {
+    r0: 0,
+    learn(frames) { try { veLearn(frames, W, H, mem) } catch (e) { mem.still = [] } },
+    find(px, t) {
+      const n = W * H, lum = new Uint8Array(n);
+      for (let i = 0, j = 0; i < n; i++, j += 4) lum[i] = (px[j] * 77 + px[j + 1] * 150 + px[j + 2] * 29) >> 8;
+      const mv = prev && Math.abs(t - prevT) <= 0.1 ? prev : null;
+      const MK = veMasks(px, W, H), L = veLabel(veErode(MK.grey, W, H, VE_ERODE), W, H), r0 = F.r0, dim = MK.dim;
+      const out = [];
+      for (const c of L.comps) {
+        const bw = c.x1 - c.x0 + 1, bh = c.y1 - c.y0 + 1, rw = (Math.min(bw, bh) + 2 * VE_ERODE) / 2;
+        const el = Math.max(bw, bh) / Math.min(bw, bh), fill = c.n / (bw * bh), x = c.sx / c.n, y = c.sy / c.n;
+        if (r0 ? rw < 0.55 * r0 || rw > 1.5 * r0 : rw < 6 * sc || rw > 24 * sc) continue;
+        if (el > 3 || fill < 0.4 || x < VE_SIDE * W || x > (1 - VE_SIDE) * W || y < 0.03 * H || y > 0.97 * H) continue;
+        if ((mem.still || []).some(b => Math.hypot(b.x - x, b.y - y) <= 4 * sc)) continue;
+        let m = 0.5;
+        if (mv) {
+          let k = 0, tot = 0;
+          for (let yy = c.y0; yy <= c.y1; yy += 2) for (let xx = c.x0; xx <= c.x1; xx += 2) { const i = yy * W + xx; tot++; if (Math.abs(lum[i] - mv[i]) > 18) k++ }
+          m = tot ? k / tot : 0.5;
+        }
+        const size = r0 ? Math.max(0, 1 - Math.abs(rw - r0) / r0) : 1;
+        // on: black or dim right below its foot in 70% of the columns across its middle (veRead's test): on the ken
+        let uA = 0, uN = 0;
+        for (let xx = Math.round(x - 0.5 * rw); xx <= Math.round(x + 0.5 * rw); xx++) {
+          uN++;
+          for (let yy = Math.round(y + 0.55 * rw); yy <= Math.round(y + 1.6 * rw); yy++) { if (xx < 0 || xx >= W || yy < 0 || yy >= H) break; if (dim[yy * W + xx]) { uA++; break } }
+        }
+        out.push({x, y, r: rw, s: fill * Math.sqrt(1 / el) * (0.4 + 0.6 * size) * (0.6 + 0.4 * m), el, on: uN ? uA / uN >= 0.7 : false});
+      }
+      prev = lum; prevT = t;
+      out.sort((p, q) => q.s - p.s);
+      return out.slice(0, 6);
+    }
+  };
+  return F;
+}
+// on: black or dim (video_end.js's: 85 or under, little colour) right below the candidate's foot, in 70% of the columns
+// across its middle (veRead's test), for a finder that doesn't say
+function vtOn(px, W, H, c) {
+  let uA = 0, uN = 0;
+  for (let x = Math.round(c.x - 0.5 * c.r); x <= Math.round(c.x + 0.5 * c.r); x++) {
+    uN++;
+    for (let y = Math.round(c.y + 0.55 * c.r); y <= Math.round(c.y + 1.6 * c.r); y++) {
+      if (x < 0 || x >= W || y < 0 || y >= H) break;
+      const j = (y * W + x) * 4, r = px[j], g = px[j + 1], b = px[j + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      if (mx <= VE_DIM && mx - mn <= 0.22 * mx) { uA++; break }
+    }
+  }
+  return uN ? uA / uN >= 0.7 : false;
+}
+// the tama's radius in this clip, from the try's frames where the replay has it on the ken and the best candidate sits
+// on something dark (as video_end.js learns it), else where it's slow (on the ken, or hanging): the middle of the
+// round, solid best candidates there (0 when there aren't 5)
+function vtR0(sets) {
+  const on = [], r = [];
+  for (const f of sets) { const c = f.c && f.c[0]; if (c && f.slow && (c.el || 1) < 1.3) { r.push(c.r); if (c.on && f.contact) on.push(c.r) } }
+  const R = on.length >= 5 ? on : r;
+  if (R.length < 5) return 0;
+  R.sort((p, q) => p - q);
+  return R[R.length >> 1];
+}
+
+// ---- the flight: a parabola [x0, vx, y0, vy] at u = t - cR, under gravity g (px/s², a vector in the picture)
+function vtPara(P, g) {
+  let S = 0, St = 0, Stt = 0, Sx = 0, Stx = 0, Sy = 0, Sty = 0;
+  for (const p of P) {
+    const u = p.u, xx = p.x - 0.5 * g[0] * u * u, yy = p.y - 0.5 * g[1] * u * u;
+    S++; St += u; Stt += u * u; Sx += xx; Stx += u * xx; Sy += yy; Sty += u * yy;
+  }
+  const D = S * Stt - St * St;
+  if (!(Math.abs(D) > 1e-9)) return null;
+  const vx = (S * Stx - St * Sx) / D, vy = (S * Sty - St * Sy) / D;
+  return [(Sx - vx * St) / S, vx, (Sy - vy * St) / S, vy];
+}
+const vtParaAt = (c, g, u) => [c[0] + c[1] * u + 0.5 * g[0] * u * u, c[2] + c[3] * u + 0.5 * g[1] * u * u];
+// with gravity free too (6 numbers): where the picture's down is, and how strong gravity looks, from a long flight
+function vtParaFree(P) {
+  const fit = k => {                                  // least squares for a + b u + c u² on one axis
+    const A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], r = [0, 0, 0];
+    for (const p of P) { const f = [1, p.u, p.u * p.u], v = k ? p.y : p.x; for (let i = 0; i < 3; i++) { r[i] += f[i] * v; for (let j = 0; j < 3; j++) A[i][j] += f[i] * f[j] } }
+    return vtSolve(A, r);
+  };
+  const X = fit(0), Y = fit(1);
+  return X && Y ? [2 * X[2], 2 * Y[2]] : null;
+}
+function vtSolve(A, b) {                             // a small dense system, by elimination with pivoting
+  const n = b.length, M = A.map((r, i) => r.concat([b[i]]));
+  for (let c = 0; c < n; c++) {
+    let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+    if (Math.abs(M[p][c]) < 1e-12) return null;
+    [M[c], M[p]] = [M[p], M[c]];
+    for (let r = 0; r < n; r++) if (r !== c) { const f = M[r][c] / M[c][c]; for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k] }
+  }
+  return M.map((r, i) => r[n] / r[i]);
+}
+// the flight's parabola from the candidates of its frames: pairs of candidates (from two frames) give parabolas; each is
+// scored by how many frames agree with it, and by how near its upward speed at release is to Ishi's (vup, mm/s, from
+// the replay's apex: sum.apex = vup²/2g; null: not used). The best few that differ (their middles 2 radii apart) are
+// refined by least squares, twice, and kept: vtFuse chooses among them by how well the rest of the try joins on.
+// [{ok, c, g, pick: the frames' finds, n, rms, span, v, vupFit, why, sc}]
+function vtFlight(frames, cR, cL, g0, r0, s0, vup, ks) {
+  const F = frames.filter(f => f.t >= cR - VT_FLY_PAD && f.t <= cL + VT_FLY_PAD && f.c.length);
+  if (F.length < VT_MIN_IN) return [{ok: false, n: 0, why: 'frames with candidates in the flight: ' + F.length}];
+  const tol = Math.max(4, r0), L = [], gm = Math.hypot(g0[0], g0[1]) || 1, dn = [g0[0] / gm, g0[1] / gm];
+  // Ishi's upward speed (from its apex) ran 7% under the video's on this morning's surest flights (13 of them, 3% to 19%):
+  // the flight's is expected there, give or take 12% and 0.3 m/s
+  const VU = vup == null ? null : 1.07 * vup, tolV = vup == null ? 0 : 0.12 * Math.max(0, vup) + 300;
+  F.forEach((f, i) => f.c.forEach(c => L.push({i, u: f.t - cR, x: c.x, y: c.y})));
+  const H = [];
+  for (const k of ks || [1]) {
+  const g = [g0[0] * k, g0[1] * k], s = s0 * k;
+  const vOf = c => -(c[1] * dn[0] + c[3] * dn[1]) / s;               // its upward speed at release (mm/s)
+  const score = c => {
+    let n = 0, sc = 0;
+    const pick = [];
+    for (const f of F) {
+      const u = f.t - cR, p = vtParaAt(c, g, u);
+      let bd = tol, bj = -1;
+      for (let j = 0; j < f.c.length; j++) { const d = Math.hypot(f.c[j].x - p[0], f.c[j].y - p[1]); if (d < bd) { bd = d; bj = j } }
+      if (bj >= 0) { n++; sc += 1 + 0.3 * (f.c[bj].s || 0) - 0.5 * (bd / tol) * (bd / tol); pick.push({t: f.t, u, x: f.c[bj].x, y: f.c[bj].y, d: bd}) }
+    }
+    if (vup != null) { const e = vup > 0 ? (vOf(c) - VU) / tolV : Math.max(0, vOf(c)) / tolV; sc -= e * e }
+    if (ks && ks.length > 1) sc -= 2 * Math.log(k) * Math.log(k);   // a little for straying from the expected strength
+    return {n, sc, pick, c, k, g, s, ok, vOf, score};
+  };
+  const ok = c => vup == null || (vup > 0 ? Math.abs(vOf(c) - VU) <= 2.5 * tolV : vOf(c) <= 2.5 * tolV);
+  const N = L.length, stride = Math.max(1, Math.floor(N * (N - 1) / 2 / 900));
+  for (let a = 0, q = 0; a < N; a++) for (let b = a + 1; b < N; b++, q++) {
+    if (q % stride || L[a].i === L[b].i || Math.abs(L[a].u - L[b].u) < 0.03) continue;
+    const c = vtPara([L[a], L[b]], g);
+    if (!c || !ok(c)) continue;
+    const r = score(c);
+    if (r.n >= 2) H.push(r);
+  }
+  }
+  if (!H.length) return [{ok: false, n: 0, why: vup != null ? 'no two frames agree with the upward speed Ishi measured' : 'no two frames agree'}];
+  H.sort((p, q) => q.sc - p.sc);
+  const um = (cL - cR) / 2, kept = [];
+  for (const h of H) {
+    if (kept.length >= 4) break;
+    const m = vtParaAt(h.c, h.g, um);
+    if (kept.some(k => { const q = vtParaAt(k.c, k.g, um); return Math.hypot(q[0] - m[0], q[1] - m[1]) < 2 * r0 })) continue;
+    kept.push(h);
+  }
+  return kept.map(h0 => {
+    let best = h0;
+    const g = h0.g, s = h0.s;
+    for (let it = 0; it < 2; it++) { const c = vtPara(best.pick, g); if (!c || !h0.ok(c)) break; const r = h0.score(c); if (r.n >= best.n - 1) best = r; else break }
+    const P = best.pick, us = P.map(p => p.u), span = Math.max(...us) - Math.min(...us);
+    const rms = Math.sqrt(P.reduce((a, p) => a + p.d * p.d, 0) / P.length), v = Math.hypot(best.c[1], best.c[3]) / s;
+    const out = {ok: false, c: best.c, g, k: h0.k, pick: P, n: P.length, rms, span, v, vupFit: h0.vOf(best.c), sc: best.sc};
+    if (P.length < VT_MIN_IN) out.why = 'frames that agree: ' + P.length;
+    else if (span < Math.max(0.08, 0.5 * (cL - cR))) out.why = 'its frames only cover ' + span.toFixed(2) + ' s of ' + (cL - cR).toFixed(2);
+    else if (rms > 0.6 * r0) out.why = 'too loose: ' + rms.toFixed(1) + ' px';
+    else if (v > VT_V_MAX) out.why = 'too fast: ' + (v / 1000).toFixed(1) + ' m/s';
+    else out.ok = true;
+    if (out.ok && P.length >= 6 && span >= 0.6 * (cL - cR)) out.gFree = vtParaFree(P);
+    return out;
+  });
+}
+
+// ---- finds along a stretch of frames, nearest the anchor first: the run of candidates that best agrees with itself,
+// rewarded for each frame it has a candidate in and for how good those candidates are. A step from one find to the next
+// is weighed by gate(t1, p1, t2, p2) (1 or more: not allowed). The first find is within SKIP frames of the anchor.
+function vtChain(F, anchor, gate) {
+  const N = F.length, MISS = 0.5, WS = 0.6, SKIP = 8;
+  const best = F.map(f => f.c.map(() => Infinity)), from = F.map(f => f.c.map(() => null));
+  for (let i = 0; i < N; i++) {
+    const f = F[i];
+    for (let a = 0; a < f.c.length; a++) {
+      const c = f.c[a], em = -WS * (c.s == null ? 0.5 : Math.min(1, c.s));
+      if (anchor) {
+        if (i <= SKIP) { const q = gate(anchor.t, [anchor.x, anchor.y], f.t, [c.x, c.y]); if (q < 1) { const v = q + MISS * i + em; if (v < best[i][a]) { best[i][a] = v; from[i][a] = null } } }
+      } else { const v = MISS * i + em; if (v < best[i][a]) { best[i][a] = v; from[i][a] = null } }
+      for (let k = Math.max(0, i - SKIP); k < i; k++) {
+        const g = F[k];
+        for (let b = 0; b < g.c.length; b++) {
+          if (!isFinite(best[k][b])) continue;
+          const e = g.c[b], q = gate(g.t, [e.x, e.y], f.t, [c.x, c.y]);
+          if (q >= 1) continue;
+          const v = best[k][b] + q + MISS * (i - k - 1) + em;
+          if (v < best[i][a]) { best[i][a] = v; from[i][a] = [k, b] }
+        }
+      }
+    }
+  }
+  let bv = MISS * N, bi = -1, ba = -1;
+  for (let i = 0; i < N; i++) for (let a = 0; a < F[i].c.length; a++) { const v = best[i][a] + MISS * (N - 1 - i); if (v < bv) { bv = v; bi = i; ba = a } }
+  const out = [];
+  while (bi >= 0) { const c = F[bi].c[ba]; out.push({t: F[bi].t, x: c.x, y: c.y}); const p = from[bi][ba]; if (!p) break; bi = p[0]; ba = p[1] }
+  out.reverse();
+  out.cost = bv;
+  return out;
+}
+
+// ---- the camera's side of the replay, and the ken's own place in the picture: the anchors (finds and the flight)
+// are the ken's place K(t) plus the replay's offset seen from heading th, s px a mm. K is a line through knots every
+// VT_KNOT, held a little smooth; th is the heading (every 5 degrees, then every 1) that fits the anchors best.
+function vtChol(M, n) {
+  const L = new Float64Array(n * n);
+  for (let i = 0; i < n; i++) for (let j = 0; j <= i; j++) {
+    let s = M[i * n + j];
+    for (let k = 0; k < j; k++) s -= L[i * n + k] * L[j * n + k];
+    L[i * n + j] = i === j ? Math.sqrt(Math.max(s, 1e-12)) : s / L[j * n + j];
+  }
+  return L;
+}
+function vtCholSolve(L, b, n) {
+  const y = new Float64Array(n), x = new Float64Array(n);
+  for (let i = 0; i < n; i++) { let s = b[i]; for (let k = 0; k < i; k++) s -= L[i * n + k] * y[k]; y[i] = s / L[i * n + i] }
+  for (let i = n - 1; i >= 0; i--) { let s = y[i]; for (let k = i + 1; k < n; k++) s -= L[k * n + i] * x[k]; x[i] = s / L[i * n + i] }
+  return x;
+}
+function vtKenFit1(A, bAt, s, down) {
+  const right = [down[1], -down[0]];
+  let t0 = Infinity, t1 = -Infinity;
+  for (const a of A) { if (a.t < t0) t0 = a.t; if (a.t > t1) t1 = a.t }
+  t0 -= 0.05; t1 += 0.05;
+  const nk = Math.max(2, Math.ceil((t1 - t0) / VT_KNOT) + 1), dt = (t1 - t0) / (nk - 1);
+  const B = A.map(a => bAt(a.t)), bs = A.map(a => { const u = (a.t - t0) / dt, k = Math.min(nk - 2, Math.max(0, Math.floor(u))); return [k, u - k] });
+  const M = new Float64Array(nk * nk);
+  A.forEach((a, i) => {
+    const [k, u] = bs[i], w = a.w;
+    M[k * nk + k] += w * (1 - u) * (1 - u); M[k * nk + k + 1] += w * (1 - u) * u; M[(k + 1) * nk + k] += w * u * (1 - u); M[(k + 1) * nk + k + 1] += w * u * u;
+  });
+  for (let k = 1; k < nk - 1; k++) { const c = [k - 1, k, k + 1], v = [1, -2, 1]; for (let p = 0; p < 3; p++) for (let q = 0; q < 3; q++) M[c[p] * nk + c[q]] += VT_KEN_SMOOTH * v[p] * v[q] }
+  for (let k = 0; k < nk; k++) M[k * nk + k] += 1e-6;
+  const L = vtChol(M, nk);
+  const solve = th => {
+    const c = Math.cos(th), sn = Math.sin(th), rx = new Float64Array(nk), ry = new Float64Array(nk), D = [];
+    A.forEach((a, i) => {
+      const b = B[i], h = c * b[0] + sn * b[1], dx = s * (h * right[0] - b[2] * down[0]), dy = s * (h * right[1] - b[2] * down[1]);
+      D.push([dx, dy]);
+      const [k, u] = bs[i], w = a.w, qx = a.x - dx, qy = a.y - dy;
+      rx[k] += w * (1 - u) * qx; rx[k + 1] += w * u * qx; ry[k] += w * (1 - u) * qy; ry[k + 1] += w * u * qy;
+    });
+    const Kx = vtCholSolve(L, rx, nk), Ky = vtCholSolve(L, ry, nk);
+    let cost = 0;
+    A.forEach((a, i) => {
+      const [k, u] = bs[i];
+      const ex = a.x - D[i][0] - (Kx[k] * (1 - u) + Kx[k + 1] * u), ey = a.y - D[i][1] - (Ky[k] * (1 - u) + Ky[k + 1] * u);
+      cost += a.w * (ex * ex + ey * ey);
+    });
+    for (let k = 1; k < nk - 1; k++) { const ax = Kx[k - 1] - 2 * Kx[k] + Kx[k + 1], ay = Ky[k - 1] - 2 * Ky[k] + Ky[k + 1]; cost += VT_KEN_SMOOTH * (ax * ax + ay * ay) }
+    return {th, cost, Kx, Ky};
+  };
+  let best = null;
+  for (let d = 0; d < 360; d += 5) { const r = solve(d * Math.PI / 180); if (!best || r.cost < best.cost) best = r }
+  const d0 = best.th * 180 / Math.PI;
+  for (let d = d0 - 4; d <= d0 + 4; d++) { const r = solve(d * Math.PI / 180); if (r.cost < best.cost) best = r }
+  best.t0 = t0; best.dt = dt; best.nk = nk; best.right = right; best.s = s; best.down = down;
+  return best;
+}
+// with the video's anchors weighed down by how far they miss (Cauchy, at 1.5 tama radii), three rounds: a wrong find
+// or two can't bend the replay's heading or the ken's path. The flight's anchors keep their full weight.
+function vtKenFit(A, bAt, s, down, r0) {
+  for (const a of A) a.w = a.w0 || 1;
+  let K = vtKenFit1(A, bAt, s, down);
+  for (let it = 0; it < 3; it++) {
+    const c = 1.5 * (r0 || 10);
+    for (const a of A) { if (a.k !== 'v') continue; const m = vtModel(K, bAt, a.t), e = Math.hypot(a.x - m[0], a.y - m[1]) / c; a.w = (a.w0 || 1) / (1 + e * e) }
+    K = vtKenFit1(A, bAt, s, down);
+  }
+  return K;
+}
+// the model's place for the tama at clip time t: the ken's place (held at its ends past them) plus the replay's offset
+function vtModel(K, bAt, t) {
+  const u = Math.max(0, Math.min(K.nk - 1, (t - K.t0) / K.dt)), k = Math.min(K.nk - 2, Math.floor(u)), f = u - k;
+  const kx = K.Kx[k] * (1 - f) + K.Kx[k + 1] * f, ky = K.Ky[k] * (1 - f) + K.Ky[k + 1] * f;
+  const b = bAt(t), h = Math.cos(K.th) * b[0] + Math.sin(K.th) * b[1];
+  return [kx + K.s * (h * K.right[0] - b[2] * K.down[0]), ky + K.s * (h * K.right[1] - b[2] * K.down[1])];
+}
+
+// ---- something that stays put in the picture for a while (5 frames or more, within 2.5 px) while the replay says the
+// tama moved more than 4 of its radii relative to the ken: not the tama (a corner, a doorframe, a light that the
+// clip's still blobs missed), unless it sits on the ken in most of them (a finder's 'on'): then it's the tama, and the
+// replay is what's wrong there. Returns the frames without such candidates.
+function vtStill(frames, bAt, s, r0) {
+  const C = [];
+  frames.forEach((f, i) => f.c.forEach(c => C.push({i, t: f.t, x: c.x, y: c.y, c})));
+  const drop = new Set();
+  for (const a of C) {
+    if (drop.has(a.c)) continue;
+    const m = C.filter(b => Math.hypot(b.x - a.x, b.y - a.y) <= 2.5);
+    const fr = new Set(m.map(b => b.i));
+    if (fr.size < 5 || m.filter(b => b.c.on).length * 2 >= m.length) continue;
+    const ts = m.map(b => b.t).sort((p, q) => p - q);
+    let len = 0, prev = bAt(ts[0]);
+    for (let t = ts[0] + 0.02; t <= ts[ts.length - 1] + 1e-9; t += 0.02) { const b = bAt(t); len += Math.hypot(b[0] - prev[0], b[1] - prev[1], b[2] - prev[2]); prev = b }
+    if (s * len > 4 * r0) for (const b of m) drop.add(b.c);
+  }
+  return drop.size ? frames.map(f => ({t: f.t, c: f.c.filter(c => !drop.has(c)), slow: f.slow})) : frames;
+}
+
+// ---- one try: o = {rep, hit (the knock, clip s), frames: [{t, c: [{x, y, r, s}]}] (in time order), W, H, r0 (px),
+// fps, down ([x, y], the picture's down; default straight down), gk (gravity's strength as seen, 1 by default)}
+// -> {dots: [{t, x, y, src, sure}] (x, y from 0 to 1 across the frame; src 'v' the video, 'p' the flight's
+// parabola, 's' the replay between finds; sure 0 past the last find, over a long gap, or where the replay itself has
+// no position), info}
+function vtFuse(o) {
+  // px a mm: from the tama's size, times gravity's strength as the clip's flights saw it (their own scale)
+  const rep = o.rep, W = o.W, H = o.H, r0 = o.r0, gk = o.gk || 1, s = gk * r0 / VT_R_MM, fps = Math.min(o.fps || 30, VT_DOT_FPS), ffps = o.fps || 30;
+  const down = o.down || [0, 1], gpx = VT_G * s, g = [gpx * down[0], gpx * down[1]];
+  const al = vtAlign(rep, o.hit), S = rep.sum || {};
+  const vup = o.noApex || !(S.apex >= 0) ? null : Math.sqrt(2 * VT_G * S.apex);
+  const bAt = t => vtAt(rep, (t - al.k0) * 1000), frames = vtStill(o.frames, bAt, s, r0);
+  const info = {fly: al.fly, flight: null, finds: 0, dropped: 0, added: 0, anchors: 0, th: null};
+  // a step from one find to the next: up and down, as the replay's height change says (the tama sits that much higher or
+  // lower relative to the ken), give or take the ken's own rise and fall (capped: a hand moves only so far); across,
+  // as far as the replay's sideways move (any way: the camera's side isn't known yet) and the ken's own. An ellipse:
+  // under 1, allowed. A hanging tama 380 mm under the ken can't be a spot above it.
+  const right = [down[1], -down[0]], m0 = Math.max(3, 0.6 * r0);
+  const gate = (t1, p1, t2, p2) => {
+    const a = bAt(t1), b = bAt(t2), dt = Math.abs(t2 - t1), dx = p2[0] - p1[0], dy = p2[1] - p1[1];
+    const ev = dx * down[0] + dy * down[1] + s * (b[2] - a[2]), eh = dx * right[0] + dy * right[1];
+    const kv = s * Math.min(VT_KEN_V_CAP, VT_V_KEN * dt) + m0, kh = s * (Math.hypot(b[0] - a[0], b[1] - a[1]) + Math.min(VT_KEN_H_CAP, VT_V_KEN * dt)) + m0;
+    return (ev / kv) * (ev / kv) + (eh / kh) * (eh / kh);
+  };
+  // the flight: of the parabolas that fit, the one the rest of the try joins on to best (the finds chained from its
+  // ends, against the frames each misses); with none, a chain across the whole try
+  const pre = al.fly ? frames.filter(f => f.t < al.cR - 1e-6).reverse() : [], post = al.fly ? frames.filter(f => f.t > al.cL + 1e-6) : [];
+  const nIn = al.fly ? frames.filter(f => f.t >= al.cR && f.t <= al.cL).length : 0;
+  let FL = null, finds = null, bestCost = Infinity;
+  const KS = o.ks || (o.gkSure ? [0.92, 1, 1.08] : [0.8, 0.9, 1, 1.12, 1.25, 1.4, 1.6]);
+  const HS = al.fly ? vtFlight(frames, al.cR, al.cL, g, r0, s, vup, KS) : [];
+  for (const h of HS) {
+    if (!h.ok) continue;
+    const a0 = vtParaAt(h.c, h.g, 0), a1 = vtParaAt(h.c, h.g, al.cL - al.cR);
+    const A0 = vtChain(pre, {t: al.cR, x: a0[0], y: a0[1]}, gate), A1 = vtChain(post, {t: al.cL, x: a1[0], y: a1[1]}, gate);
+    const cost = A0.cost + A1.cost - 0.6 * h.n + 0.5 * Math.max(0, nIn - h.n);
+    if (cost < bestCost) { bestCost = cost; FL = h; finds = A0.reverse().concat(A1) }
+  }
+  if (FL && !finds.length) { const all = vtChain(frames, null, gate); if (all.length >= 6) { FL = null; finds = all } }
+  if (!FL && !finds) finds = vtChain(frames, null, gate);
+  const h0 = HS.find(h => h.ok) || HS[0];
+  info.flight = al.fly ? {ok: !!FL, n: (FL || h0 || {}).n || 0, rms: (FL || h0 || {}).rms, span: (FL || h0 || {}).span, vup: vup == null ? null : Math.round(vup),
+    vupFit: FL ? Math.round(FL.vupFit) : null, k: FL ? FL.k : null, why: FL ? '' : (h0 && h0.why) || 'no parabola joins on', gFree: FL && FL.gFree || null, tried: HS.length} : null;
+  const flyAt = t => vtParaAt(FL.c, FL.g, t - al.cR), inFly = t => FL && t >= al.cR - 1e-9 && t <= al.cL + 1e-9;
+  // the anchors: the finds, and the flight sampled a frame apart (its ends exactly)
+  const flightAnchors = () => {
+    const out = [];
+    if (!FL) return out;
+    const ts = [al.cR];
+    for (let k = Math.ceil(al.cR * fps); k / fps < al.cL; k++) if (k / fps > al.cR) ts.push(k / fps);
+    ts.push(al.cL);
+    for (const t of ts) { const p = flyAt(t); out.push({t, x: p[0], y: p[1], w0: 1, k: 'p'}) }
+    return out;
+  };
+  let A = finds.map(f => ({t: f.t, x: f.x, y: f.y, w0: 1, k: 'v'})).concat(flightAnchors()).sort((p, q) => p.t - q.t);
+  if (!A.length) return {dots: [], info: Object.assign(info, {why: 'nothing found'})};
+  let K = A.length >= 2 ? vtKenFit(A, bAt, s, down, r0) : null;
+  const M = t => K ? vtModel(K, bAt, t) : [A[0].x, A[0].y];
+  // a second pass led by the model: a find that misses by much more than its neighbours do is dropped (2.5 radii past
+  // the line between theirs), and in frames left without one, a candidate that lands where the model and the misses
+  // around it say (within a radius) is taken. Then the fit again.
+  if (K && A.filter(a => a.k === 'v').length >= 3) {
+    const E = A.map(a => { const m = M(a.t); return [a.x - m[0], a.y - m[1]] });
+    const keep = A.map((a, i) => {
+      if (a.k !== 'v' || i === 0 || i === A.length - 1) return true;
+      const p = A[i - 1], q = A[i + 1], u = (a.t - p.t) / Math.max(1e-6, q.t - p.t);
+      const ex = E[i - 1][0] + (E[i + 1][0] - E[i - 1][0]) * u, ey = E[i - 1][1] + (E[i + 1][1] - E[i - 1][1]) * u;
+      return Math.hypot(E[i][0] - ex, E[i][1] - ey) <= 2.5 * r0;
+    });
+    const A2 = A.filter((a, i) => keep[i]);
+    info.dropped = A.length - A2.length;
+    const E2 = A2.map(a => { const m = M(a.t); return [a.x - m[0], a.y - m[1]] }), have = new Set(A2.filter(a => a.k === 'v').map(a => a.t.toFixed(4)));
+    let j = 0;
+    for (const f of frames) {
+      if (inFly(f.t) || have.has(f.t.toFixed(4)) || !f.c.length) continue;
+      while (j < A2.length - 1 && A2[j + 1].t <= f.t) j++;
+      if (f.t < A2[0].t || f.t > A2[A2.length - 1].t) continue;
+      const a = A2[j], b = A2[Math.min(j + 1, A2.length - 1)], u = b.t > a.t ? (f.t - a.t) / (b.t - a.t) : 0;
+      const ea = E2[j], eb = E2[Math.min(j + 1, A2.length - 1)], m = M(f.t), px = m[0] + ea[0] + (eb[0] - ea[0]) * u, py = m[1] + ea[1] + (eb[1] - ea[1]) * u;
+      let bd = r0, bc = null;
+      for (const c of f.c) { const d = Math.hypot(c.x - px, c.y - py); if (d < bd) { bd = d; bc = c } }
+      if (bc) { A2.push({t: f.t, x: bc.x, y: bc.y, w0: 1, k: 'v'}); info.added++ }
+    }
+    A = A2.sort((p, q) => p.t - q.t);
+    K = A.length >= 2 ? vtKenFit(A, bAt, s, down, r0) : null;
+  }
+  info.finds = A.filter(a => a.k === 'v').length;
+  info.anchors = A.length;
+  if (K) info.th = Math.round(K.th * 180 / Math.PI);
+  // each anchor's miss against the model, a little smoothed between finds in neighbouring frames
+  const E = A.map(a => { const m = M(a.t); return [a.x - m[0], a.y - m[1]] });
+  // (for the tests: each find between two others, put where the model and its neighbours' misses say, without it)
+  info.loo = [];
+  for (let i = 1; i < A.length - 1; i++) {
+    if (A[i].k !== 'v') continue;
+    const u = (A[i].t - A[i - 1].t) / Math.max(1e-6, A[i + 1].t - A[i - 1].t);
+    info.loo.push(Math.hypot(E[i][0] - (E[i - 1][0] + (E[i + 1][0] - E[i - 1][0]) * u), E[i][1] - (E[i - 1][1] + (E[i + 1][1] - E[i - 1][1]) * u)));
+  }
+  const near = (i, j) => A[i].k === 'v' && A[j].k === 'v' && Math.abs(A[i].t - A[j].t) <= 2.5 / ffps;
+  const Es = E.map((e, i) => {
+    if (A[i].k !== 'v' || i === 0 || i === A.length - 1 || !near(i - 1, i) || !near(i, i + 1)) return e;
+    return [0.25 * E[i - 1][0] + 0.5 * e[0] + 0.25 * E[i + 1][0], 0.25 * E[i - 1][1] + 0.5 * e[1] + 0.25 * E[i + 1][1]];
+  });
+  // between two finds in frames read one after the other, the video carried the stretch (nothing read between them)
+  const RT = frames.map(f => f.t);
+  const readBetween = (ta, tb) => { let lo = 0, hi = RT.length; while (lo < hi) { const m = (lo + hi) >> 1; if (RT[m] <= ta + 1e-6) lo = m + 1; else hi = m } return lo < RT.length && RT[lo] < tb - 1e-6 };
+  // the dots, a frame apart, from the replay's start (or VT_ONE_SIDE before the first anchor) to its end (or after the last)
+  const tA = A[0].t, tB = A[A.length - 1].t;
+  const t0 = Math.max(al.c0, tA - VT_ONE_SIDE), t1 = Math.min(al.c1, tB + VT_ONE_SIDE);
+  const dots = [];
+  let j = 0;
+  for (let k = Math.ceil(t0 * fps - 1e-6); k / fps <= t1 + 1e-9; k++) {
+    const t = k / fps;
+    let p, src, sure = 1;
+    if (inFly(t)) { p = flyAt(t); src = 'p' }
+    else {
+      while (j < A.length - 1 && A[j + 1].t <= t + 1e-9) j++;
+      const m = M(t);
+      if (t < tA - 1e-9) { p = [m[0] + Es[0][0], m[1] + Es[0][1]]; src = 's'; sure = 0 }
+      else if (t > tB + 1e-9) { const e = Es[A.length - 1]; p = [m[0] + e[0], m[1] + e[1]]; src = 's'; sure = 0 }
+      else {
+        const a = A[j], b = A[Math.min(j + 1, A.length - 1)], ea = Es[j], eb = Es[Math.min(j + 1, A.length - 1)];
+        const u = b.t > a.t ? (t - a.t) / (b.t - a.t) : 0;
+        p = [m[0] + ea[0] + (eb[0] - ea[0]) * u, m[1] + ea[1] + (eb[1] - ea[1]) * u];
+        const gap = b.t - a.t;
+        src = Math.abs(t - a.t) < 0.5 / fps && a.k === 'v' ? 'v' : a.k === 'v' && b.k === 'v' && !readBetween(a.t, b.t) && gap <= 0.15 ? 'v' : 's';
+        if (gap > VT_LONG_GAP) sure = 0;
+      }
+      if (src === 's' && bAt(t)[3] === 0) sure = 0;
+    }
+    if (!(p[0] >= 0 && p[0] <= W && p[1] >= 0 && p[1] <= H)) continue;          // out of the picture: no dot
+    dots.push({t, x: p[0] / W, y: p[1] / H, src, sure});
+  }
+  return {dots, info};
+}
+
+// the frames the finder learns from (CodeGen's way, for vtFinder): 0.6 s after catches' landings first (the tama in sight,
+// on the ken), spread across the clip; if that's under 5, other tries 0.03 s before their landing (after a bounce-out the
+// tama often hangs out of the picture); 5 to 9 in all, made up with evenly spaced ones only as a last resort.
+// L: [{h: the knock in clip s, k: the try's kind}]
+function vtLearnTimes(L, dur) {
+  const ok = t => t > 0.05 && t < dur - 0.05, far = (A, t) => !A.some(u => Math.abs(u - t) < 0.3);
+  const pick = (A, n) => A.length <= n ? A : Array.from({length: n}, (_, i) => A[Math.round(i * (A.length - 1) / Math.max(1, n - 1))]);
+  let out = pick(L.filter(p => p.k == 1 && p.h != null).map(p => p.h + 0.6).filter(ok).sort((a, b) => a - b), 9);
+  if (out.length < 5) {
+    const O = L.filter(p => p.k != 1 && p.h != null).map(p => p.h - 0.03).filter(t => ok(t) && far(out, t)).sort((a, b) => a - b);
+    out = out.concat(pick(O, 9 - out.length));
+  }
+  for (let i = 0; out.length < 5 && i < 9; i++) { const t = dur * (0.1 + 0.8 * i / 8); if (far(out, t)) out.push(t) }
+  return out.sort((a, b) => a - b);
+}
+// ---- the clip's own scale: each try's flight tried at a range of gravity's strengths; the ones that fit well and long
+// (6 frames or more, over 60% of the flight, within 0.4 radii) each vote for the strength and (when they fit with
+// gravity free too) for the picture's down. {down, gk, sure: 3 votes or more, n}
+function vtClipScale(T, W, H, r0, fps) {
+  const K = [], G = [];
+  for (const t of T) {
+    const al = vtAlign(t.rep, t.hit);
+    if (!al.fly) continue;
+    const f = vtFuse({rep: t.rep, hit: t.hit, frames: t.frames, W, H, r0, fps}).info.flight;
+    if (!f || !f.ok || f.n < 6 || !(f.span >= 0.6 * (al.cL - al.cR)) || !(f.rms <= 0.4 * r0)) continue;
+    K.push(f.k);
+    if (f.gFree) G.push(f.gFree);
+  }
+  let down = [0, 1], gk = 1;
+  if (K.length >= 2) gk = vtMed(K);
+  if (G.length >= 2) { const gx = vtMed(G.map(q => q[0])), gy = vtMed(G.map(q => q[1])), m = Math.hypot(gx, gy); if (m > 0 && gy / m > 0.9) down = [gx / m, gy / m] }
+  return {down, gk, sure: K.length >= 3, n: K.length};
+}
+
+// ---- the clip's frame rate, from its video track (the duration of its first frames): 0 if not found
+function vtFps(buf, hdr) {
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.length);
+  let fps = 0;
+  vdBoxes(dv, hdr, buf.length, (t, a, b) => {
+    if (t !== 'trak' || fps) return;
+    let vide = false, ts = 0, dl = 0;
+    vdBoxes(dv, a, b, (t2, a2, b2) => {
+      if (t2 !== 'mdia') return;
+      vdBoxes(dv, a2, b2, (t3, a3, b3) => {
+        if (t3 === 'hdlr') vide = String.fromCharCode(dv.getUint8(a3 + 8), dv.getUint8(a3 + 9), dv.getUint8(a3 + 10), dv.getUint8(a3 + 11)) === 'vide';
+        else if (t3 === 'mdhd') ts = dv.getUint8(a3) === 1 ? dv.getUint32(a3 + 20) : dv.getUint32(a3 + 12);
+        else if (t3 === 'minf') vdBoxes(dv, a3, b3, (t4, a4, b4) => {
+          if (t4 === 'stbl') vdBoxes(dv, a4, b4, (t5, a5) => { if (t5 === 'stts' && dv.getUint32(a5 + 4) > 0) dl = dv.getUint32(a5 + 12) });
+        });
+      });
+    });
+    if (vide && ts && dl) fps = ts / dl;
+  });
+  return fps > 5 && fps <= 240 ? fps : 0;
+}
+
+// ================================================================ in the page
+let vtCv = null, vtG = null;
+async function vtGrab(v, t, W, H) {
+  if (!(await veSeek(v, t))) return null;
+  vtG.drawImage(v, 0, 0, W, H);
+  return vtG.getImageData(0, 0, W, H).data;
+}
+// the page can follow the tama: the replays come from the page that hosts this, and video_end.js is here
+const vdTrailOk = () => typeof VDH !== 'undefined' && typeof VDH.replay === 'function' && typeof veSeek === 'function' && typeof veMasks === 'function';
+// every try in the clip with a replay and a knock: its frames read, then its trail (VD.trail: id -> {dots, t0, t1}).
+// The clip's own settings (the tama's size, the picture's down, gravity's strength as seen) come from all its tries
+// first. prog(i, n) for the words; returns how many tries have a trail, or -1 when VD.tok moved on.
+async function vdTrailRun(tok, prog) {
+  VD.trail = new Map();
+  if (!vdTrailOk()) return 0;
+  const v = $('vd-clip'), vw = v.videoWidth, vh = v.videoHeight;
+  if (!vw || !vh) return 0;
+  // the frames' size: CodeGen's finder wants 360 on the short side (as it was tested), the stand-in 360 on the long side
+  const own = typeof vtFinder === 'function', sc = own ? Math.min(1, 360 / Math.min(vw, vh)) : VT_LONG / Math.max(vw, vh);
+  const W = Math.round(vw * sc), H = Math.round(vh * sc), fps = VD.fps || 30;
+  if (!vtCv) vtCv = document.createElement('canvas');
+  if (vtCv.width !== W || vtCv.height !== H || !vtG) { vtCv.width = W; vtCv.height = H; vtG = vtCv.getContext('2d', {willReadFrequently: true}) }
+  const L = [];
+  for (const p of VD.plan) {
+    if (p.h == null) continue;
+    let r = null;
+    try { r = await VDH.replay(p.a.id, p.a.t) } catch (e) { r = null }   // (the page's replay; its points are shared: read only)
+    if (r && r.sum && r.sum.land >= 0 && Array.isArray(r.pts) && r.pts.length >= 4) L.push({p, r, al: vtAlign(r, p.h)});
+  }
+  if (tok !== VD.tok) return -1;
+  if (!L.length) return 0;
+  const F = own ? vtFinder(W, H) : vtStandIn(W, H);
+  const fr = [];
+  for (const t of vtLearnTimes(VD.plan.map(p => ({h: p.h, k: p.a.k})), VD.dur)) { const px = await vtGrab(v, t, W, H); if (px) fr.push(px.slice()) }
+  if (tok !== VD.tok) return -1;
+  try { F.learn(own ? fr : [fr[0], fr[fr.length >> 1], fr[fr.length - 1]].filter(Boolean)) } catch (e) {}
+  // the tama's size: the finder's own, or what video_end.js saw on the ken in this clip (at its own frame size), else
+  // from these frames once the first tries are read
+  const clip = v.currentSrc || v.src;
+  let r0 = F.r0 || (typeof VE_MEM !== 'undefined' && VE_MEM.clip === clip && VE_MEM.rs.length >= 3 ? vtMed(VE_MEM.rs) * Math.max(W, H) / VE_LONG : 0);
+  if (r0 && !F.r0) F.r0 = r0;
+  const sets = [];
+  for (let i = 0; i < L.length; i++) {
+    const T = L[i], al = T.al;
+    if (prog) prog(i, L.length);
+    const ts = vtTimes(Math.max(0, al.c0 - VT_PRE), Math.min(VD.dur - 0.02, al.c1 + VT_POST), fps, al.cR, al.cL), frames = [];
+    for (const t of ts) {
+      const px = await vtGrab(v, Math.min(VD.dur - 0.01, t + 0.5 / fps), W, H);
+      if (tok !== VD.tok) return -1;
+      if (!px) continue;
+      let c = [];
+      try { c = F.find(px, t) || [] } catch (e) { c = [] }
+      for (const q of c) if (q.on == null) q.on = vtOn(px, W, H, q);
+      const b = vtAt(T.r, (t - al.k0) * 1000);
+      frames.push({t, c, slow: b[3] === 3 || b[3] === 1, contact: b[3] === 3});
+    }
+    T.frames = frames; sets.push(...frames);
+    if (!r0 && sets.length >= 40) { r0 = vtR0(sets); if (r0) F.r0 = r0 }
+  }
+  if (!r0) r0 = vtR0(sets) || 12 * Math.max(W, H) / VT_LONG;
+  const cs = vtClipScale(L.map(T => ({rep: T.r, hit: T.p.h, frames: T.frames})), W, H, r0, fps), down = cs.down, gk = cs.gk;
+  let n = 0;
+  for (const T of L) {
+    const o = vtFuse({rep: T.r, hit: T.p.h, frames: T.frames, W, H, r0, fps, down, gk, gkSure: cs.sure});
+    if (o.dots.length) { VD.trail.set(T.p.a.id, {dots: o.dots, t0: o.dots[0].t, t1: o.dots[o.dots.length - 1].t, info: o.info}); n++ }
+  }
+  VD.trailClip = {r0, down, gk, sure: cs.sure, n: cs.n, W, H};
+  return n;
+}
+// the trail survives the trip to Ishi and back (enhance's changes) in this tab, by the clip (vdSig)
+function vdTrailSave() {
+  try {
+    const T = [...VD.trail].map(([id, tr]) => [id, tr.dots.map(d => [Math.round(d.t * 1000), Math.round(d.x * 1e4), Math.round(d.y * 1e4), d.src, d.sure])]);
+    sessionStorage.setItem('sd.vd-trail', JSON.stringify({sig: vdSig(VD.f), T}));
+  } catch (e) {}
+}
+function vdTrailRestore() {
+  try {
+    const o = JSON.parse(sessionStorage.getItem('sd.vd-trail') || 'null');
+    if (!o || o.sig !== vdSig(VD.f) || !Array.isArray(o.T)) return false;
+    VD.trail = new Map();
+    for (const [id, D] of o.T) {
+      const dots = D.map(d => ({t: d[0] / 1000, x: d[1] / 1e4, y: d[2] / 1e4, src: d[3], sure: d[4]}));
+      if (dots.length) VD.trail.set(id, {dots, t0: dots[0].t, t1: dots[dots.length - 1].t});
+    }
+    return VD.trail.size > 0;
+  } catch (e) { return false }
+}
+// the dots of the try that's showing: begun by tc, until 0.6 s past its end or the next one begins. Every dot up to tc,
+// red with a thin white edge; a less sure one smaller and fainter. Dots only (no ring around the tama). Under the cards.
+function vdTrailDraw(g, tc) {
+  if (!VD.trail || !VD.trail.size) return;
+  let T = null;
+  for (const tr of VD.trail.values()) if (tc >= tr.t0 - 1e-3 && tc <= tr.t1 + 0.6 && (!T || tr.t0 > T.t0)) T = tr;
+  if (!T) return;
+  const m = vdFrameMap($('vd-clip')), fade = tc > T.t1 ? Math.max(0, 1 - (tc - T.t1) / 0.6) : 1;
+  g.save(); g.globalAlpha = fade;
+  // Only sure dots are drawn (page build 65 merge): the less sure ones, carried past the last find on the replay alone,
+  // were a median 1.5 tama radii off in the synthetic test (95%: 15), and a dot in the wrong place says something untrue.
+  // They stay in the trail's data for checking.
+  for (const d of T.dots) {
+    if (d.t > tc + 1e-3) break;
+    if (!d.sure) continue;
+    const x = m[0] + d.x * m[2], y = m[1] + d.y * m[3];
+    g.beginPath(); g.arc(x, y, 7, 0, 7);
+    g.fillStyle = '#FF3B2F'; g.fill(); g.lineWidth = 2.5; g.strokeStyle = 'rgba(255,255,255,.95)'; g.stroke();
+  }
+  g.restore();
+}
+if (typeof module !== 'undefined') module.exports = {vtOn, vtLearnTimes, vtClipScale, vtMed, vtAt, vtAlign, vtTimes, vtStandIn, vtR0, vtPara, vtParaAt, vtParaFree, vtFlight, vtChain, vtKenFit, vtModel, vtFuse, vtFps, VT_LONG};
 
 (async()=>{
  try{DATA=await vdData()}catch(e){DATA=null}
