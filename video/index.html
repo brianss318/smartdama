@@ -6,7 +6,7 @@
 <meta name="format-detection" content="telephone=no">
 <meta name="robots" content="noindex">
 <title>SmartDama video</title>
-<!-- The video page (page build 45, question 51). SmartDama's dashboard opens it with its tries in
+<!-- The video page (page build 46, question 51). SmartDama's dashboard opens it with its tries in
      the link (after the #, so they never leave the phone). It's on HTTPS so it can offer the phone's share
      sheet: Save Video, TikTok, Messages. The video is made here, on the phone, with video_core.js. -->
 <style>
@@ -272,7 +272,7 @@ function vdB0(st,off){return st.ms+(st.ms-(st.trim||0)<VD_RESET_MS?VD_RESET_D:of
 const VD_SRS=[96000,88200,64000,48000,44100,32000,24000,22050,16000,12000,11025,8000,7350];
 // the first AAC track in a file's moov box (buf, its header hdr bytes long): {ts: its timescale, fi, ch: its rate and channels,
 // at: the clip's second at the track's own time 0 (its edit list), S: every packet's [offset, bytes, time]}, or null
-function vdAacTrack(buf,hdr){
+function vdAacTrack(buf,hdr,frag){                     // frag: a file in fragments, whose packets aren't listed here (video page 46)
  const dv=new DataView(buf.buffer,buf.byteOffset,buf.length),u8=a=>dv.getUint8(a),u32=a=>dv.getUint32(a),u64=a=>u32(a)*4294967296+u32(a+4);
  const cc=a=>String.fromCharCode(u8(a),u8(a+1),u8(a+2),u8(a+3)),kid=(p,n)=>{let r=null;if(p)vdBoxes(dv,p[0],p[1],(t,a,b)=>{if(!r&&t===n)r=[a,b]});return r};
  let mts=0,T=null;
@@ -305,7 +305,7 @@ function vdAacTrack(buf,hdr){
   if(el){const v=u8(el[0]),n=u32(el[0]+4),w=v===1?20:12;
    for(let k=0;k<n;k++){const x=el[0]+8+k*w,mt=v===1?dv.getInt32(x+8)*4294967296+u32(x+12):dv.getInt32(x+4);
     if(mt>=0){at-=mt/ts;break}at+=(v===1?u64(x):u32(x))/(mts||600)}}
-  if(ts&&S.length)T={ts,fi,ch,at,S};
+  if(ts&&(S.length||frag))T={ts,fi,ch,at,S,id:u32(kid([a,b],'tkhd')[0]+(u8(kid([a,b],'tkhd')[0])?20:12))};
  });
  return T;
 }
@@ -542,7 +542,7 @@ async function vdGot(f){
  const off=VDH.off();
  VD.B0=st&&off?vdB0(st,off):VDH.demo?(st?st.ms:Date.now()-VD.dur*1000):null;
  let ons=[];
- VD.snd=null;
+ VD.snd=null;VD.aac=meta.aac||null;VD.sync=null;
  try{const au=await vdAudio(f,meta.aac,VD.dur);if(au){ons=vdOnsets(au.x,au.sr);VD.snd={how:au.how,s:au.x.length/au.sr};if(!VDH.demo)VD.slow=vdSlow(au.x,au.sr)}}catch(e){}
  if(tok!==VD.tok)return;
  const atts=(VDH.demo?VDH.demoItems(ons,VD.B0,VD.dur):VDH.items()).sort((x,y)=>x.t-y.t);
@@ -669,6 +669,7 @@ function vdInfo(){
   'sound '+(s?s.how+' '+r(s.s)+' s':'none')+', '+(VD.ons||[]).length+' knocks',
   'by '+VD.by+(a?' '+a.n+' '+r(a.s)+'/'+r(a.s2):'')+(w?' wide '+w.n+' '+r(w.s)+'/'+r(w.s2):'')+(VD.B0!=null?' '+Math.round(VD.B-VD.B0)+' ms from the date':'')+(VD.fresh?'':', old clock'),
   'landings '+L.length+', '+K.length+' with a knock, '+K.filter(p=>vdHeardAt(p.h,.08)).length+' heard',
+  ...(VD.sync?['finished sound '+(VD.sync.d!=null?Math.round(VD.sync.d*1000)+' ms ahead, '+(VD.sync.ok?'moved':VD.sync.no||'left'):VD.sync.no)]:[]),
   VD.took?'read in '+r(VD.took)+' s, '+VE_PIC.n+' frames, late '+VE_PIC.helped+'/'+VE_PIC.vain+(c&&c.F?', sees '+VD.sees+' '+(VD.contest||(c.F.usual===false?'learned':'usual')):''):'not read'].join(' · ');
 }
 {let n=0,at=0;const e=$('vd-w')&&$('vd-w').parentNode;if(e)e.addEventListener('click',()=>{const t=Date.now();n=t-at<700?n+1:1;at=t;if(n==3&&VD.f){n=0;$('vd-note').textContent=vdInfo()}})}
@@ -866,7 +867,7 @@ async function vdRecLag(type){
  }catch(e){return dflt}
 }
 async function vdLead(v){
- const on=VD.ons.map(o=>({t:vdTv(o.t),a:o.a})).filter(o=>o.t>=1&&o.t<VD.len-1).sort((x,y)=>y.a-x.a)[0];
+ const on=typeof vyKnock==='function'&&vyKnock(1,VD.len-1);   // (video page 46: one with nothing just before it, or none)
  const dflt=()=>0;
  if(!on||!VD.an)return dflt();
  const an=VD.an,buf=new Float32Array(an.fftSize),sr=VD.ac.sampleRate;
@@ -891,7 +892,7 @@ async function vdLead(v){
  v.pause();
  if(Wa==null||Wv==null)return dflt();
  const L=(Wv-Wa)/1000;
- return L>-.05&&L<.6?Math.max(0,L):dflt();
+ return L>-.05&&L<.2?Math.max(0,L):dflt();           // (more than 0.2 s: another sound was taken for it)
 }
 // no share sheet here: a download. On an iPhone it goes to Files; the way on to Photos, shown the way the phone shows it
 function vdSaveLink(name){
@@ -950,25 +951,27 @@ async function vdMake(){
   const rec=new MediaRecorder(stream,type?{mimeType:type,videoBitsPerSecond:6e6}:{}),chunks=[];
   rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
   const stopped=new Promise(r=>{rec.onstop=r});
-  vdDraw(g,0);
+  VD.sy=null;if(typeof vyBegin==='function')vyBegin();vdDraw(g,0);
   // the recorded sound is silent until the clip's own comes out of the delay line, then fades in over 12 ms
   if(VD.rg){const G=VD.rg.gain,t=VD.ac.currentTime;G.cancelScheduledValues(t);G.setValueAtTime(0,t);G.setValueAtTime(0,t+VD.lead);G.linearRampToValueAtTime(1,t+VD.lead+.012)}
-  await v.play();rec.start(1000);
+  await v.play();rec.start(1000);if(VD.sy)VD.sy.w0=now();
   await new Promise(res=>{
    // page build 67 (Dec 23: a card came up several frames before its landing, seen in a finished video): the cards go by the
    // time of the frame on show (requestVideoFrameCallback's mediaTime). currentTime runs ahead of it, by 35 to 100 ms in Chrome
    // here. What's drawn and when is as before, so the recording stays in step with its sound.
    let mt=null;if(typeof v.requestVideoFrameCallback==='function'){const f=(n,m)=>{mt=m.mediaTime;if(VD.busy&&!v.ended)v.requestVideoFrameCallback(f)};v.requestVideoFrameCallback(f)}
-   function frame(){vdDraw(g,vdTr(mt!=null?mt:v.currentTime));vdProg(v.currentTime/VD.len);
+   function frame(){vdDraw(g,vdTr(mt!=null?mt:v.currentTime));if(VD.sy&&mt!=null)vyTile(cv,mt);vdProg(v.currentTime/VD.len);
     if(v.ended||VD.stop||(v.paused&&v.currentTime>=VD.len-.05))return res();requestAnimationFrame(frame)}
    requestAnimationFrame(frame)});
   if(!v.ended){try{v.pause()}catch(e){}}
   if(!VD.stop&&VD.lead>0)await new Promise(r=>setTimeout(r,VD.lead*1000+60));   // the held-back sound's end
-  rec.stop();await stopped;vdWake(false);
+  rec.stop();await stopped;
   for(const t of stream.getVideoTracks())t.stop();
+  let blob=new Blob(chunks,{type:rec.mimeType||type||'video/mp4'});
+  if(!VD.stop){vdProg(null);                           // video page 46: the sound put on its picture (video_sync.js), a few seconds
+   if(VD.sy){vdAct([]);vdSay('Matching the sound…','');try{blob=await vyWait(vyFix(blob),20000)}catch(e){VD.sync={no:String(e&&e.message||e)}}VD.sy=null}}
+  vdWake(false);
   if(VD.stop){VD.busy=false;vdReady();if(VD.closeAfter){VD.closeAfter=false;vdClose()}return}
-  vdProg(null);
-  const blob=new Blob(chunks,{type:rec.mimeType||type||'video/mp4'});
   (VD.mk=VD.mk||[])[VD.noTrail?1:0]=blob;vdDone(blob);
  }catch(e){
   vdWake(false);vdProg(null);
@@ -3147,6 +3150,168 @@ function vdTrailDraw(g, tc) {
   g.restore();
 }
 if (typeof module !== 'undefined') module.exports = {vtChained, vtPlumb, vtWhole, vtLands, vtOn, vtLearnTimes, vtClipScale, vtMed, vtAt, vtAlign, vtTimes, vtStandIn, vtR0, vtPara, vtParaAt, vtParaFree, vtFlight, vtChain, vtKenFit, vtModel, vtFuse, vtFps, VT_LONG};
+
+// video_sync.js -- a finished video's sound against its picture (video page 46).
+//
+// The recorder puts the sound and the picture apart by an amount that differs between phones, and from one video to the next. With both
+// lags measured beforehand (vdRecLag and vdLead, video_core.js), three videos from an iPhone still had the sound 49, 56 and 192 ms ahead of
+// the picture, and one made in Chrome had it 412 ms behind. So the finished file itself is looked at:
+//  - up to three landings are picked, early, midway and late in the clip. Small copies of the frames drawn in the second before each are kept
+//    while it records, each with the clip's time on it (vyTile), and a few of the file's own frames from there are matched to them (vyPicture);
+//  - the clip's sound and the file's are decoded and laid over each other, at each of those landings (vySound).
+// Where all of them agree, the difference goes into the file's timestamps: one track, the sound or the picture, starts that much later.
+// Nothing is encoded again. Whenever any of it is unclear, or they don't agree (a recording that hiccuped midway has two lags, and no one
+// shift is right for both), the video stays as it was recorded.
+const VY_W=72,VY_H=128,VY_C=15,VY_R=12;               // a small copy, and the sheet of them
+// The clip's clearest knock between two of its seconds: the loudest with nothing else to hear in the 0.6 s before it; or null. (vdLead timed
+// the loudest whatever came before it, and in a double the catch 0.4 s earlier was taken for it: 395 ms out.)
+function vyKnock(lo,hi){
+ const A=VD.ons.map(o=>({t:vdTv(o.t),a:o.a}));let b=null;
+ A.forEach((o,i)=>{if(o.t>=lo&&o.t<=hi&&!(i&&o.t-A[i-1].t<.6)&&(!b||o.a>b.a))b=o});
+ return b;
+}
+function vyBegin(){                                   // before the recording: where to look, and the sheet
+ VD.sy=null;VD.sync=null;
+ if(!VD.snd||!VD.ons.length||typeof $('vd-clip').requestVideoFrameCallback!=='function')return;
+ // the loudest knock of each third of the clip, then the loudest left, 1.1 s or more apart; and the second before each, where the most moves
+ const L=VD.ons.map(o=>({t:vdTv(o.t),a:o.a})).filter(o=>o.t>1&&o.t<VD.len-.3).sort((x,y)=>y.a-x.a),K=[],add=o=>{if(o&&K.length<3)K.push(o.t)},far=o=>K.every(t=>Math.abs(t-o.t)>=1.1);
+ for(let i=0;i<3;i++)add(L.find(o=>o.t>=i*VD.len/3&&o.t<(i+1)*VD.len/3&&far(o)));
+ while(K.length<3&&L.some(far))add(L.find(far));
+ const a=Math.max(0,Math.min((K.length?K[0]:vdTv(VD.ons[0].t))-1.3,VD.len-2)),sp=K.length>1?K.sort((x,y)=>x-y).map(t=>[t-.85,t+.13]):[[a,a+1.9]];
+ const c=document.createElement('canvas');c.width=VY_W*VY_C;c.height=VY_H*VY_R;
+ VD.sy={sp,c,g:c.getContext('2d'),T:[],W:[],P:[],w0:0,end:0};
+}
+function vyTile(cv,mt){                               // the frame just drawn, which shows the clip's second mt
+ const S=VD.sy,n=S.T.length,w=S.end=(now()-S.w0)/1000,p=S.sp.findIndex(p=>mt>=p[0]&&mt<=p[1]);if(p<0||n>=VY_C*VY_R||n&&mt<S.T[n-1]+.004)return;
+ S.g.drawImage(cv,n%VY_C*VY_W,(n/VY_C|0)*VY_H,VY_W,VY_H);S.T.push(mt);S.W.push(w);S.P.push(p);
+}
+// a recording's own layout, an .mp4 in fragments: {a: its sound track, as vdAacTrack() gives one; v: its picture's {id, ts, t: each frame's
+// second}; fix: every fragment's start time, where it is in the file}, or null
+async function vyFile(b){
+ const F={a:null,v:null,fix:[]},D={};let at=0;
+ while(at+8<=b.size){
+  const h=new DataView(await b.slice(at,at+16).arrayBuffer());let n=h.getUint32(0),k=8;const t=String.fromCharCode(h.getUint8(4),h.getUint8(5),h.getUint8(6),h.getUint8(7));
+  if(n===1){n=h.getUint32(8)*4294967296+h.getUint32(12);k=16}else if(!n)n=b.size-at;
+  if(n<k)return null;
+  if(t==='moov'||t==='moof'){
+   if(n>8<<20)return null;
+   const u=new Uint8Array(await b.slice(at,at+n).arrayBuffer()),dv=new DataView(u.buffer),u32=a=>dv.getUint32(a),u64=a=>u32(a)*4294967296+u32(a+4);
+   if(t==='moov'){
+    F.a=vdAacTrack(u,k,true);
+    const kid=(p,m)=>{let r=null;if(p)vdBoxes(dv,p[0],p[1],(q,x,y)=>{if(!r&&q===m)r=[x,y]});return r};
+    vdBoxes(dv,k,n,(q,x,y)=>{
+     if(q==='mvex')vdBoxes(dv,x,y,(w,c)=>{if(w==='trex')D[u32(c+4)]=[u32(c+12),u32(c+16)]});
+     if(q!=='trak'||F.v)return;
+     const md=kid([x,y],'mdia'),hd=kid(md,'hdlr'),mh=kid(md,'mdhd'),tk=kid([x,y],'tkhd');
+     if(hd&&mh&&tk&&u32(hd[0]+8)===0x76696465)F.v={id:u32(tk[0]+(dv.getUint8(tk[0])?20:12)),ts:u32(mh[0]+(dv.getUint8(mh[0])?20:12)),t:[],ed:!!kid([x,y],'edts')}});
+    if(!F.a||!F.v||F.v.ed||F.a.at)return null;        // edit lists: not a layout seen from a recorder
+   }else if(F.a&&F.v)vdBoxes(dv,k,n,(q,x,y)=>{
+    if(q!=='traf')return;let id=0,base=at,du=0,sz=0,tm=0,o=at;
+    vdBoxes(dv,x,y,(w,c)=>{const fl=u32(c)&0xffffff;let p=c+8;
+     if(w==='tfhd'){id=u32(c+4);[du,sz]=D[id]||[0,0];if(fl&1){base=u64(p);p+=8}if(fl&2)p+=4;if(fl&8){du=u32(p);p+=4}if(fl&16)sz=u32(p)}
+     if(w==='tfdt'){const v=dv.getUint8(c);tm=v?u64(c+4):u32(c+4);F.fix.push({id,at:at+c+4,v,x:tm})}
+     if(w==='trun'){const m=u32(c+4);if(fl&1){o=base+dv.getInt32(p);p+=4}if(fl&4)p+=4;
+      for(let i=0;i<m;i++){let d=du,s=sz,e=0;if(fl&256){d=u32(p);p+=4}if(fl&512){s=u32(p);p+=4}if(fl&1024)p+=4;if(fl&2048){e=dv.getInt32(p);p+=4}
+       if(id===F.a.id)F.a.S.push([o,s,tm]);else if(id===F.v.id)F.v.t.push((tm+e)/F.v.ts);o+=s;tm+=d}}})});
+  }
+  at+=n;
+ }
+ return F.a&&F.v&&F.a.S.length>20&&F.v.t.length>10&&F.fix.length?F:null;
+}
+// how much later the file's sound is than the clip's: {d: seconds, s: how alike, 0 to 1, s2: the best elsewhere}. Every 2 ms's sharpest change
+// (vyEnv); over all of it, or only the clip's seconds a to b, within 0.8 s of d0.
+function vyEnv(o){
+ const x=o.x,w=Math.max(1,Math.round(o.sr*.002)),n=Math.floor((x.length-1)/w),e=new Float32Array(n);
+ for(let i=0;i<n;i++){let m=0;for(let k=i*w;k<i*w+w;k++){const d=Math.abs(x[k+1]-x[k]);if(d>m)m=d}e[i]=m}
+ const md=Float32Array.from(e).sort()[n>>1]||1e-6;for(let i=0;i<n;i++)e[i]=Math.log(1+e[i]/(4*md));return e;
+}
+function vySound(O,C,a,b,d0){
+ const i0=a==null?0:Math.max(0,Math.round(a*500)),i1=b==null?C.length:Math.min(C.length,Math.round(b*500)),k0=d0==null?-150:Math.round(d0*500)-400,k1=d0==null?750:k0+800,R=[];
+ let mc=0,qc=0;for(let i=i0;i<i1;i++)mc+=C[i];mc/=i1-i0||1;for(let i=i0;i<i1;i++)qc+=(C[i]-mc)**2;
+ for(let L=k0;L<=k1;L++){const x=Math.max(i0,-L),z=Math.min(i1,O.length-L);if(z-x<.7*(i1-i0)){R.push(-1);continue}
+  let m=0,s=0,q=0;for(let i=x;i<z;i++)m+=O[i+L];m/=z-x;for(let i=x;i<z;i++){const v=O[i+L]-m;s+=(C[i]-mc)*v;q+=v*v}R.push(s/(Math.sqrt(q*qc)||1))}
+ let k=0;R.forEach((s,i)=>{if(s>R[k])k=i});let s2=-1;R.forEach((s,i)=>{if(Math.abs(i-k)>20&&s>s2)s2=s});
+ return{d:(k0+k)*.002,s:R[k],s2};
+}
+// how far a row of the file's frames runs behind the clip's, at one landing. O: the frames, [{r: the middle of its time on show, q}]; T, Q: the
+// small copies' seconds, and themselves; fps the clip's; d0 the first guess. The shift at which they all look most alike, together: {d, s, s2: the
+// best elsewhere, off: how far apart every other frame and the rest put it}
+function vyMatch(O,T,Q,fps,d0){
+ const hold=.5/fps,M=O.map(o=>{const r=Q.map(q=>{let s=0;for(let i=0;i<q.length;i++)s+=q[i]*o.q[i];return s}),m=r.reduce((x,y)=>x+y,0)/r.length;return r.map(x=>x-m)});
+ const best=h=>{const R=[];
+  for(let k=-90;k<=90;k++){const d=d0+k*.004;let s=0,n=0,of=0;
+   O.forEach((o,i)=>{if(h!=null&&i%2!==h)return;of++;const m=o.r-d-hold;if(m<T[0]||m>T[T.length-1])return;let j=0;while(j+2<T.length&&T[j+1]<=m)j++;
+    const f=Math.min(1,(m-T[j])/(T[j+1]-T[j]));s+=M[i][j]*(1-f)+M[i][j+1]*f;n++});
+   R.push(n>=.6*of?s/n:-1)}
+  let b=0;R.forEach((s,i)=>{if(s>R[b])b=i});if(b<2||b>R.length-3||R[b-1]<=-1||R[b+1]<=-1)return null;
+  const e=R[b-1]-2*R[b]+R[b+1];return{d:d0+(b-90+(e<0?.5*(R[b-1]-R[b+1])/e:0))*.004,s:R[b],s2:Math.max(...R.filter((x,i)=>Math.abs(i-b)>20))}};
+ const a=best(),x=best(0),y=best(1);return a&&x&&y?{d:a.d,s:a.s,s2:a.s2,off:Math.abs(x.d-y.d)}:null;
+}
+// clear by itself: both halves of its frames within 40 ms of each other, and nowhere else nearly as good
+const vySure=p=>!!p&&p.s>.02&&p.off<=.04&&p.s2<.75*p.s;
+// a small copy as its changes from each spot to the next, so its light doesn't matter: from RGBA pixels W wide, its corner at x0, y0
+function vyLift(px,x0,y0,W){
+ const w=VY_W>>1,h=VY_H>>1,G=new Float32Array(w*h),V=new Float32Array(2*w*h);
+ for(let y=0;y<2*h;y++)for(let x=0;x<2*w;x++){const i=((y0+y)*W+x0+x)*4;G[(y>>1)*w+(x>>1)]+=px[i]*.3+px[i+1]*.59+px[i+2]*.11}
+ let m=0,q=0,k=0;for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x;m+=V[k++]=G[i+1]-G[i-1];m+=V[k++]=G[i+w]-G[i-w]}
+ m/=k;for(let i=0;i<k;i++){V[i]-=m;q+=V[i]*V[i]}q=Math.sqrt(q)||1;for(let i=0;i<k;i++)V[i]/=q;return V.subarray(0,k);
+}
+const vyWait=(p,ms)=>Promise.race([p,new Promise((r,j)=>setTimeout(()=>j(new Error('no answer')),ms))]);
+async function vyOpen(b){                             // a file in a player of its own, started and stopped, so a phone has its pictures; on the page,
+ const v=document.createElement('video');              // too small to see, as the clip's is: an iPhone may not draw one that isn't there
+ v.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none';v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.src=URL.createObjectURL(b);document.body.appendChild(v);
+ v.done=()=>{const u=v.src;v.pause();v.removeAttribute('src');v.load();v.remove();URL.revokeObjectURL(u)};
+ try{await vyWait(v.play(),4000)}catch(e){}           // (a phone saving power may refuse to start it: its first picture will do)
+ v.pause();
+ if(v.readyState<2)try{await vyWait(new Promise(ok=>v.addEventListener('loadeddata',ok,{once:true})),3000)}catch(e){v.done();throw e}
+ return v;
+}
+async function vyPicture(b,F,S){                        // at each landing: {p: which, g: the guess, ...vyMatch's}, or no answer there
+ const T=S.T,A=S.g.getImageData(0,0,S.c.width,S.c.height).data,Q=T.map((_,j)=>vyLift(A,j%VY_C*VY_W,(j/VY_C|0)*VY_H,S.c.width));
+ // When each copy should be in the file: by the clock from the recording's start, and the file's own last frame, which is the last one drawn.
+ // (The recorder's time can start 0.4 s away from the clock's.) The file's frames are taken from there, a little in from each end.
+ const t=F.v.t,W=S.W.map(w=>w+t[t.length-1]-S.end),c=document.createElement('canvas'),R=[];c.width=VY_W;c.height=VY_H;
+ const g=c.getContext('2d',{willReadFrequently:true}),v=await vyOpen(b),fps=VD.fps/(VD.slow?VD.slow.k:1)||30;S.dur=v.duration;
+ try{for(let p=0;p<S.sp.length;p++){
+   const X=T.map((_,i)=>i).filter(i=>S.P[i]===p),J=[],O=[];if(X.length<16)continue;
+   const w0=W[X[0]]+.1,w1=W[X[X.length-1]]-.06;t.forEach((x,i)=>{if(x>=w0&&x<=w1&&i+1<t.length)J.push(i)});
+   const n=Math.min(S.sp.length>1?10:18,J.length);if(n<6)continue;
+   for(let i=0;i<n;i++){const k=J[Math.floor((i+.5)*J.length/n)],r=(t[k]+t[k+1])/2;
+    await vyWait(new Promise(ok=>{v.addEventListener('seeked',ok,{once:true});v.currentTime=r}),2500);O.push({r,q:vyLift(await vePic(v,g,VY_W,VY_H),0,0,VY_W)})}
+   const D=X.map(i=>W[i]-T[i]).sort((x,y)=>x-y),d0=D[D.length>>1],m=vyMatch(O,X.map(i=>T[i]),X.map(i=>Q[i]),fps,d0);if(m)R.push({p,g:d0,...m})}
+ }finally{v.done()}
+ return R;
+}
+function vyShift(b,F,T,s){                            // the same file, with one track s seconds later
+ const n=Math.round(s*T.ts),P=[];let at=0;
+ for(const f of F.fix)if(f.id===T.id){const u=new Uint8Array(f.v?8:4),dv=new DataView(u.buffer),x=f.x+n;
+  if(f.v){dv.setUint32(0,Math.floor(x/4294967296));dv.setUint32(4,x%4294967296)}else dv.setUint32(0,x);
+  P.push(b.slice(at,f.at),u);at=f.at+u.length}
+ P.push(b.slice(at));return new Blob(P,{type:b.type});
+}
+// the finished recording, its sound put on its picture; or as it is, where that isn't sure (VD.sync says which, for vdInfo)
+async function vyFix(b){
+ const S=VD.sy,Y=VD.sync={};if(!S||S.T.length<24){Y.no='frames';return b}
+ const F=/mp4/.test(b.type)?await vyFile(b):null;if(!F){Y.no='layout';return b}
+ const c=await vdAudio(VD.f,VD.aac,VD.len),o=c&&await vdAudio(b,F.a,F.a.S[F.a.S.length-1][2]/F.a.ts+.1);
+ if(!o||c.how==='file'||o.how==='file'){Y.no='sound';return b}   // (a whole file decoded by the phone may or may not have its 44 ms of silent start)
+ const C=vyEnv(c),O=vyEnv(o),s=vySound(O,C);Y.s=s;if(s.s<.6||s.s<.8&&s.s-s.s2<.15){Y.no='sound unsure';return b}
+ const P=await vyPicture(b,F,S),wide=A=>Math.max(...A)-Math.min(...A);
+ for(const p of P){const q=vySound(O,C,S.sp[p.p][0]-.6,S.sp[p.p][1]+.8,s.d);p.a=q.d;p.as=q.s;p.z=p.d-q.d;p.near=Math.abs(p.d-p.g)}   // z: how far the sound is ahead there
+ const H=P.filter(p=>p.as>.6&&p.s>.02);let Z=H.filter(vySure);
+ Y.p=P;
+ // two landings clear by themselves have to agree; one is enough if it's where the clock put it, or the only one; and landings that aren't
+ // clear by themselves are, together, when they all agree and every one is near where the clock put it (nearer, for only two of them)
+ if(Z.length<2&&H.length>1&&H.every(p=>p.near<(H.length>2?.3:.15))&&wide(H.map(p=>p.z))<=.04)Z=H;
+ else if(Z.length===1&&S.sp.length>1&&Z[0].near>=.12)Z=[];
+ Z=Y.z=Z.map(p=>p.z);if(!Z.length){Y.no='picture unsure';return b}
+ if(wide(Z)>.05){Y.no='landings differ';return b}
+ const d=Y.d=Z.reduce((x,y)=>x+y,0)/Z.length;if(Math.abs(d)<.012)return b;
+ if(Math.abs(d)>.7){Y.no='too far';return b}
+ const n=vyShift(b,F,d>0?F.a:F.v,Math.abs(d)),v=await vyOpen(n),ok=v.videoWidth>0&&(v.duration===S.dur||Math.abs(v.duration-S.dur)<1);v.done();
+ if(!ok){Y.no='didn’t open';return b}
+ Y.ok=1;return n;
+}
 
 (async()=>{
  try{DATA=await vdData()}catch(e){DATA=null}
