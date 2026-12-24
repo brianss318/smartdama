@@ -6,7 +6,7 @@
 <meta name="format-detection" content="telephone=no">
 <meta name="robots" content="noindex">
 <title>SmartDama video</title>
-<!-- The video page (page build 47, question 51). SmartDama's dashboard opens it with its tries in
+<!-- The video page (page build 48, question 51). SmartDama's dashboard opens it with its tries in
      the link (after the #, so they never leave the phone). It's on HTTPS so it can offer the phone's share
      sheet: Save Video, TikTok, Messages. The video is made here, on the phone, with video_core.js. -->
 <style>
@@ -528,7 +528,7 @@ const vdWhen=ms=>new Date(ms).toLocaleTimeString([],{hour:'numeric',minute:'2-di
 const vdClock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 async function vdGot(f){
  if(!f||VD.busy)return;
- const tok=++VD.tok;
+ const tok=++VD.tok;VD.fast=VD.vf=VD.pre=null;
  vdFree();if(typeof VE_LIGHT!=='undefined'){VE_LIGHT=null;VE_WALL=0}VD.finder=null;VD.f=f;VD.plan=[];VD.enh=false;VD.trail=new Map();VD.fps=30;VD.slow=null;VD.fresh=false;vdSeatRestore();if($('vd-enh'))$('vd-enh').hidden=true;$('vd-out').hidden=true;$('vd-cv').hidden=false;$('vd-list').innerHTML='';$('vd-note').textContent='';
  vdShow('main');vdSay('Reading the clip…','');vdAct([]);
  const g=$('vd-cv').getContext('2d');$('vd-cv').width=VW;$('vd-cv').height=VH;g.fillStyle='#1a0d0a';g.fillRect(0,0,VW,VH);
@@ -616,6 +616,7 @@ function vdReady(){
  vdAct([['Add the cards',vdMake],...(vdUndoable()?[['Undo the video’s changes',vdUndo,1]]:[]),['Another clip',vdOpen,1]]);
  $('vd-note').textContent='';vdProg(null);
  vdEnhShow();
+ if(typeof vfNext==='function'&&(!$('vd-enh')||$('vd-enh').hidden))vfNext();   // video page 48: nothing left to settle, so on with the video
 }
 // ---- page build 68: undo what the video changed in this clip's tries: Ishi puts back its own calls (stand build 65,
 // "hist_revert id"), through the page that hosts this (VDH.revert; VDH.canRevert says when it can)
@@ -676,8 +677,9 @@ function vdInfo(){
   'sound '+(s?s.how+' '+r(s.s)+' s':'none')+', '+(VD.ons||[]).length+' knocks',
   'by '+VD.by+(a?' '+a.n+' '+r(a.s)+'/'+r(a.s2):'')+(w?' wide '+w.n+' '+r(w.s)+'/'+r(w.s2):'')+(VD.B0!=null?' '+Math.round(VD.B-VD.B0)+' ms from the date':'')+(VD.fresh?'':', old clock'),
   'landings '+L.length+', '+K.length+' with a knock, '+K.filter(p=>vdHeardAt(p.h,.08)).length+' heard',
+  ...(VD.fast?['video '+(VD.fast.ok?'from the file: '+VD.fast.n+' frames, '+VD.fast.fps+' a second, in '+VD.fast.s+' s, '+VD.fast.from+', looks '+[VD.fast.look,...VD.fast.same].join('/'):'by playing it: '+VD.fast.no)]:[]),
   ...(VD.sync?['finished sound '+(VD.sync.d!=null?Math.round(VD.sync.d*1000)+' ms ahead, '+(VD.sync.ok?'moved':VD.sync.no||'left'):VD.sync.no)]:[]),
-  VD.took?'read in '+r(VD.took)+' s, '+VE_PIC.n+' frames, late '+VE_PIC.helped+'/'+VE_PIC.vain+(c&&c.F?', sees '+VD.sees+' '+(VD.contest||(c.F.usual===false?'learned':'usual')):''):'not read'].join(' · ');
+  VD.took?'read in '+r(VD.took)+' s, '+VE_PIC.n+' frames, '+(VD.took_n||'')+', late '+VE_PIC.helped+'/'+VE_PIC.vain+(c&&c.F?', sees '+VD.sees+' '+(VD.contest||(c.F.usual===false?'learned':'usual')):''):'not read'].join(' · ');
 }
 {let n=0,at=0;const e=$('vd-w')&&$('vd-w').parentNode;if(e)e.addEventListener('click',()=>{const t=Date.now();n=t-at<700?n+1:1;at=t;if(n==3&&VD.f){n=0;$('vd-note').textContent=vdInfo()}})}
 function vdEnhWindow(i){                              // the hold, in the clip's seconds: [from, to]
@@ -692,6 +694,8 @@ async function vdEnhance(){
  VD.busy=true;$('vd-enh').hidden=true;vdAct([]);vdWake(true);
  try{
   try{await v.play();v.pause()}catch(e){}           // (an iPhone gives frames to a clip that has played once)
+  // video page 48: its pictures out of the file, one after another (vfPics); where that can't be, from the player as before
+  VD.rdNo=null;if(typeof vfPics==='function')try{VD.rd=await vfPics()}catch(e){VD.rd=null;VD.rdNo=String(e&&e.message||e)}if(tok!==VD.tok)return;
   if(typeof vdLight==='function'){try{await vdLight(tok)}catch(e){}if(tok!==VD.tok)return}   // the clip's light and wall, before anything looks for the tama
   for(let i=0;i<VD.plan.length;i++){
    const p=VD.plan[i];if(!(p.a.k==1||p.a.k==4))continue;
@@ -746,14 +750,14 @@ async function vdEnhance(){
   }
   if(VD.seats.size||VD.chk.size)vdSeatSave();         // page build 65: the cards and the list with the video's seats and ticks
   vdReplan();
- }finally{VD.busy=false;vdProg(null);vdWake(false);VD.took=(Date.now()-T0)/1000}
+ }finally{VD.busy=false;vdProg(null);vdWake(false);VD.took=(Date.now()-T0)/1000;if(VD.rd){VD.took_n=VD.rd.n+' from the file, '+VD.rd.again+' starts';VD.rd.close()}else VD.took_n='from the player: '+(VD.rdNo||'')}
  VD.enh=true;try{sessionStorage.setItem('sd.vd-enh',vdSig(VD.f))}catch(e){}
  if(VD.trail&&VD.trail.size)await vdStill(tok);
  if(tok!==VD.tok)return;
  const trailed=VD.trail&&VD.trail.size?' · the tama’s path on '+VD.trail.size:'';
  if(!ch.length){if(VD.sees===false)vdSay('The tama is hard to see in this clip','Ishi’s results stand. More light, or another angle, shows it better.');
   else vdSay(seen?'The video agrees with Ishi':'The video can’t check these tries',(seen?seen+(seen==1?' try':' tries')+' checked':'')+trailed);
-  vdAct([['Add the cards',vdMake],['Another clip',vdOpen,1]]);return}
+  vdAct([['Add the cards',vdMake],['Another clip',vdOpen,1]]);if(typeof vfNext==='function')vfNext();return}
  vdSay('Saving to Ishi…',ch.length+(ch.length==1?' try':' tries')+' changed');
  let ok=false;try{ok=await VDH.amend(ch,VD.f)}catch(e){ok=false}
  if(ok==='away'||tok!==VD.tok)return;                // the page that hosts this went to Ishi with them; it comes back
@@ -794,7 +798,7 @@ function vdTitle(g,s,w){
  return{px:fitText(g,s,w,46,22),L:[s]};
 }
 function vdDraw(g,tc,still){
- const v=$('vd-clip');vdF0=vdF0||getComputedStyle(document.body).fontFamily;
+ const v=VD.pic||$('vd-clip');vdF0=vdF0||getComputedStyle(document.body).fontFamily;   // (VD.pic: a frame out of the clip's file, video_fast.js)
  vdFrame(g,v);
  if(typeof vdTrailDraw==='function'&&!VD.noTrail)vdTrailDraw(g,tc);   // page build 65: the tama's trail, under the cards (video page 44: unless it's hidden)
  g.textBaseline='alphabetic';g.textAlign='left';
@@ -920,7 +924,7 @@ function vdSaveLink(name){
 // trail"). The trail is drawn into the video, so it's made once more without it, as long as the clip takes. Each of the two is kept
 // (VD.mk), so once both are made the other is a tap away.
 function vdTrailBtn(){return VD.trail&&VD.trail.size?[[VD.noTrail?'Show trail':'Hide trail',vdTrailTap,1]]:[]}
-function vdTrailTap(){if(VD.busy)return;VD.noTrail=!VD.noTrail;const m=VD.mk&&VD.mk[VD.noTrail?1:0];if(m)vdDone(m);else vdMake()}
+function vdTrailTap(){if(VD.busy)return;VD.noTrail=!VD.noTrail;const k=VD.noTrail?1:0,r=typeof vfPre==='function'&&vfPre(k);if(r)(VD.mk=VD.mk||[])[k]=r.b;const m=VD.mk&&VD.mk[k];if(m)vdDone(m);else vdMake()}
 function vdDone(blob){                               // a finished video, on show, with its buttons
  VD.out=blob;if(VD.outUrl)URL.revokeObjectURL(VD.outUrl);VD.outUrl=URL.createObjectURL(blob);
  const ext=/webm/.test(blob.type)?'webm':'mp4',o=$('vd-out');o.src=VD.outUrl;o.hidden=false;$('vd-cv').hidden=true;
@@ -952,8 +956,18 @@ async function vdMake(){
   VD.ac.resume().catch(()=>{})}catch(e){}
  vdAct([['Stop',()=>{VD.stop=true},1]]);vdSay(VD.noTrail?'Taking the trail out…':'Adding the cards…','');$('vd-note').textContent='';vdProg(0);
  $('vd-out').hidden=true;cv.hidden=false;
+ const quick=typeof vfGet==='function'?vfGet(VD.noTrail?1:0,{cv,hide:VD.noTrail,live:()=>!VD.stop,look:true,prog:vdProg}):null;if(quick)quick.catch(()=>{});   // video page 48 (below)
  try{
-  await first;v.pause();
+  let no=null;try{await first}catch(e){if(!quick)throw e;no=e}v.pause();
+  // video page 48: straight from the clip's file, in seconds and in step (video_fast.js). When that can't be done here, as before: played
+  // through once, and recorded
+  if(quick){
+   let r=null;VD.fast=null;try{r=await quick}catch(e){if(!VD.stop)VD.fast={no:String(e&&e.message||e)}}
+   if(VD.stop)throw new Error('stopped');
+   if(no&&!r)throw no;
+   if(r){VD.fast={ok:1,n:r.n,s:+r.s.toFixed(1),fps:r.fps,from:r.from,look:r.look,same:r.same};VD.sync=null;vdProg(null);vdWake(false);
+    (VD.mk=VD.mk||[])[VD.noTrail?1:0]=r.b;vdDone(r.b);VD.busy=false;vfNext();return}
+   vdProg(0)}
   vdSay('Getting ready…','');
   VD.recLag=VD.dl?await vdRecLag(type):0;VD.clipLag=VD.dl?await vdLead(v):0;
   VD.lead=Math.min(.6,VD.recLag+VD.clipLag);
@@ -971,7 +985,7 @@ async function vdMake(){
   VD.sy=null;if(typeof vyBegin==='function')vyBegin();vdDraw(g,0);
   // the recorded sound is silent until the clip's own comes out of the delay line, then fades in over 12 ms
   if(VD.rg){const G=VD.rg.gain,t=VD.ac.currentTime;G.cancelScheduledValues(t);G.setValueAtTime(0,t);G.setValueAtTime(0,t+VD.lead);G.linearRampToValueAtTime(1,t+VD.lead+.012)}
-  await v.play();rec.start(1000);if(VD.sy)VD.sy.w0=now();
+  await v.play();rec.start(1000);if(VD.sy)VD.sy.w0=now();vdSay(VD.noTrail?'Taking the trail out…':'Adding the cards…','It plays through once');
   await new Promise(res=>{
    // page build 67 (Dec 23: a card came up several frames before its landing, seen in a finished video): the cards go by the
    // time of the frame on show (requestVideoFrameCallback's mediaTime). currentTime runs ahead of it, by 35 to 100 ms in Chrome
@@ -1290,6 +1304,9 @@ function veTimes(a, b) {
 // ---- in the page: seek the clip, draw each frame small, read it
 let veCv = null, veG = null;
 function veSeek(v, t) {
+  // video page 48: out of the clip's file, where that works here (video_fast.js); should it stop, the player goes on from this very frame
+  const R = typeof VD !== 'undefined' && VD.rd;
+  if (R && R.v === v) return R.to(vdTv(t)).then(() => true, e => { VD.rdNo = String(e && e.message || e); R.close(); return veSeek(v, t) });
   return new Promise(res => {
     let done = false;
     const fin = ok => { if (!done) { done = true; clearTimeout(to); v.removeEventListener('seeked', on); res(ok) } };
@@ -1303,6 +1320,7 @@ function veSeek(v, t) {
 // 0.2 s. Where that has never once helped (Chrome), it stops asking. A first read at a size has nothing to go by: it waits a little.
 const VE_PIC = {d: null, W: 0, H: 0, clip: '', t: -9, helped: 0, vain: 0, n: 0};
 async function vePic(v, g, W, H) {
+  if (typeof VD !== 'undefined' && VD.rd && VD.rd.v === v) { VE_PIC.n++; VD.rd.draw(g, W, H); return g.getImageData(0, 0, W, H).data }   // (video page 48)
   const M = VE_PIC, clip = v.currentSrc || v.src, t = v.currentTime, wait = ms => new Promise(r => setTimeout(r, ms));
   const draw = () => { g.drawImage(v, 0, 0, W, H); return g.getImageData(0, 0, W, H).data };
   const same = d => { for (let i = 0; i < d.length; i++) if (d[i] !== M.d[i]) return false; return true };
@@ -3169,7 +3187,7 @@ function vdTrailDraw(g, tc) {
   let T = null;
   for (const tr of VD.trail.values()) if (tc >= tr.t0 - 1e-3 && tc <= tr.t1 + 0.6 && (!T || tr.t0 > T.t0)) T = tr;
   if (!T) return;
-  const m = vdFrameMap($('vd-clip')), fade = tc > T.t1 ? Math.max(0, 1 - (tc - T.t1) / 0.6) : 1;
+  const m = vdFrameMap(VD.pic || $('vd-clip')), fade = tc > T.t1 ? Math.max(0, 1 - (tc - T.t1) / 0.6) : 1;
   g.save(); g.globalAlpha = fade;
   // Only sure dots are drawn (page build 65 merge): the less sure ones, carried past the last find on the replay alone,
   // were a median 1.5 tama radii off in the synthetic test (95%: 15), and a dot in the wrong place says something untrue.
@@ -3345,6 +3363,305 @@ async function vyFix(b){
  const n=vyShift(b,F,d>0?F.a:F.v,Math.abs(d)),v=await vyOpen(n),ok=v.videoWidth>0&&(v.duration===S.dur||Math.abs(v.duration-S.dur)<1);v.done();
  if(!ok){Y.no='didn’t open';return b}
  Y.ok=1;return n;
+}
+
+// video_fast.js -- the finished video made from the clip's own file, without playing it (video page 48).
+//
+// Up to page 47 the clip played through once into the canvas while that was recorded: as long as the clip is, once more for the version
+// without the trail, and then the sound had to be laid on its picture again. Here the clip's frames are taken out of its file one after
+// another, each drawn on by the very same code (vdDraw), encoded, and put in a new .mp4 beside the clip's own sound, copied as it is. Every
+// frame keeps its own time, so nothing can come apart, and it goes as fast as the phone can work.
+// It needs WebCodecs (Safari 16.4 on, over HTTPS). Where that's missing, for a file it can't be sure of, or when anything at all goes
+// wrong, vfMake() throws, and vdMake() makes the video as before, by playing the clip (VD.fast says why, for vdInfo).
+const VF_ON=()=>typeof VideoDecoder==='function'&&typeof VideoEncoder==='function'&&typeof VideoFrame==='function'&&typeof EncodedVideoChunk==='function';
+const VF_BPS=6e6,VF_FPS=30;                           // as the recorder is told: 6 Mb/s, and 30 frames a second at most
+const vfNo=w=>new Error(w);
+// ---- the clip's file: {v: its picture, a: its sound (vdAacTrack's), snd: whether it has any}. v: {codec, desc, w, h, rot, ts, at: the clip's
+// second at the track's own time 0, S: every sample as stored, [offset, bytes, ticks it's shown at, key]}
+async function vfRead(f){
+ let off=0,u=null,hdr=8;
+ for(let n=0;n<64&&off+8<=f.size;n++){
+  const h=new DataView(await f.slice(off,off+16).arrayBuffer());let z=h.getUint32(0),k=8;const t=String.fromCharCode(h.getUint8(4),h.getUint8(5),h.getUint8(6),h.getUint8(7));
+  if(z===1){z=h.getUint32(8)*4294967296+h.getUint32(12);k=16}else if(!z)z=f.size-off;
+  if(z<k)break;
+  if(t==='moof')throw vfNo('a file in pieces');
+  if(t==='moov'){if(z>48<<20)throw vfNo('a very long clip');u=new Uint8Array(await f.slice(off,off+z).arrayBuffer());hdr=k;break}
+  off+=z}
+ if(!u)throw vfNo('no index in the file');
+ const dv=new DataView(u.buffer),u8=a=>dv.getUint8(a),u16=a=>dv.getUint16(a),u32=a=>dv.getUint32(a),u64=a=>u32(a)*4294967296+u32(a+4),cc=a=>String.fromCharCode(u8(a),u8(a+1),u8(a+2),u8(a+3));
+ const kid=(p,n)=>{let r=null;if(p)vdBoxes(dv,p[0],p[1],(t,a,b)=>{if(!r&&t===n)r=[a,b]});return r};
+ let mts=0,V=null,snd=0,edits=0;
+ vdBoxes(dv,hdr,u.length,(t,a,b)=>{
+  if(t==='mvhd')mts=u32(a+(u8(a)===1?20:12));
+  if(t!=='trak')return;
+  const md=kid([a,b],'mdia'),hd=kid(md,'hdlr'),mh=kid(md,'mdhd'),tk=kid([a,b],'tkhd'),st=kid(kid(md,'minf'),'stbl');if(!hd||!mh||!tk||!st)return;
+  const kind=cc(hd[0]+8);if(kind!=='vide'&&kind!=='soun')return;
+  // its edit list: empty ones first push it later, then one real one says where it starts. More of them, or one at another speed: not here
+  const el=kid(kid([a,b],'edts'),'elst'),ts=u32(mh[0]+(u8(mh[0])===1?20:12));let at=0,real=0,from=0;
+  if(el){const v=u8(el[0]),n=u32(el[0]+4),w=v===1?20:12;
+   for(let k=0;k<n&&el[0]+8+(k+1)*w<=el[1];k++){const x=el[0]+8+k*w,du=v===1?u64(x):u32(x),mt=v===1?dv.getInt32(x+8)*4294967296+u32(x+12):dv.getInt32(x+4),rate=dv.getInt32(x+w-4);
+    if(mt<0){if(real)edits++;at+=du/(mts||600)}else{if(real++||rate!==65536)edits++;from=mt}}}
+  if(kind==='soun'){snd++;return}
+  if(V)return;                                        // the first picture is the clip's
+  const sd=kid(st,'stsd'),sz=kid(st,'stsz'),sc=kid(st,'stsc'),tt=kid(st,'stts'),c4=kid(st,'stco'),c8=kid(st,'co64'),ct=kid(st,'ctts'),ss=kid(st,'stss');
+  if(!sd||!sz||!sc||!tt||!(c4||c8)||!ts){V={no:'its picture isn’t listed'};return}
+  const e=sd[0]+8,fc=cc(e+4),w=u16(e+32),h=u16(e+34),eb=[e+86,e+u32(e)];let codec=null,desc=null,no=null;
+  const cp=p=>u.slice(p[0],p[1]),hx=x=>x.toString(16).toUpperCase().padStart(2,'0');
+  if(fc==='avc1'||fc==='avc3'){const c=kid(eb,'avcC');if(c){desc=cp(c);codec=fc+'.'+hx(desc[1])+hx(desc[2])+hx(desc[3])}}
+  else if(fc==='hvc1'||fc==='hev1'){const c=kid(eb,'hvcC');if(c){desc=cp(c);
+   let rv=0;for(let i=0;i<32;i++)if(desc[2+(i>>3)]&(128>>(i&7)))rv=(rv|(1<<i))>>>0;                     // its compatibility bits, last one first
+   const q=[...desc.slice(6,12)];while(q.length&&!q[q.length-1])q.pop();
+   codec=fc+'.'+(['','A','B','C'][desc[1]>>6])+(desc[1]&31)+'.'+rv.toString(16).toUpperCase()+'.'+(desc[1]&32?'H':'L')+desc[12]+q.map(x=>'.'+x.toString(16).toUpperCase()).join('');
+   if((desc[1]&31)!==1)no='a high-range picture'}}
+  if(!codec)no='a picture of another kind ('+fc.replace(/[^\w ]/g,'?')+')';
+  const cl=kid(eb,'colr');if(cl&&(u16(cl[0]+6)===16||u16(cl[0]+6)===18))no='a high-range picture';   // PQ or HLG: only the player shows those as they are
+  const m=tk[0]+(u8(tk[0])?52:40),M=[0,4,12,16].map(o=>Math.round(dv.getInt32(m+o)/65536)),rot={'1,0,0,1':0,'0,1,-1,0':90,'-1,0,0,-1':180,'0,-1,1,0':270}[M.join()];
+  if(rot==null)no='a mirrored picture';
+  if(no){V={no};return}
+  const one=u32(sz[0]+4),N=u32(sz[0]+8),nc=u32((c4||c8)[0]+4),ns=u32(sc[0]+4),nt=u32(tt[0]+4),nq=ct?u32(ct[0]+4):0,S=[];
+  let i=0,k=0,q=0,used=0,m0=0,x=0,xu=0;
+  for(let c=0;c<nc&&i<N;c++){
+   while(k+1<ns&&u32(sc[0]+8+12*(k+1))<=c+1)k++;
+   let o=c4?u32(c4[0]+8+4*c):u64(c8[0]+8+8*c);
+   for(let r=u32(sc[0]+12+12*k);r>0&&i<N;r--,i++){
+    const n=one||u32(sz[0]+12+4*i);let e2=0;
+    if(x<nq){e2=dv.getInt32(ct[0]+12+8*x);if(++xu>=u32(ct[0]+8+8*x)){x++;xu=0}}
+    S.push([o,n,m0+e2,!ss]);o+=n;
+    while(q+1<nt&&used>=u32(tt[0]+8+8*q)){q++;used=0}
+    m0+=u32(tt[0]+12+8*q);used++}}
+  if(ss)for(let j=0,z=u32(ss[0]+4);j<z;j++){const y=S[u32(ss[0]+8+4*j)-1];if(y)y[3]=true}
+  V={codec,desc,w,h,rot,ts,at:at-from/ts,S};
+ });
+ if(!V)throw vfNo('no picture in the file');if(V.no)throw vfNo(V.no);if(edits)throw vfNo('a clip in several parts');
+ if(V.S.length<2)throw vfNo('its frames aren’t listed');if(!V.S[0][3])throw vfNo('it doesn’t start on a whole frame');
+ return{v:V,a:VD.aac||null,snd};
+}
+// ---- the new file: the picture's encoded frames, and the sound's own packets out of the clip
+const vfB=(t,...P)=>{let n=8;for(const p of P)n+=p.length;const u=new Uint8Array(n),d=new DataView(u.buffer);d.setUint32(0,n);for(let i=0;i<4;i++)u[4+i]=t.charCodeAt(i);n=8;for(const p of P){u.set(p,n);n+=p.length}return u};
+const vfU=n=>[n>>>24&255,n>>>16&255,n>>>8&255,n&255],vfH=n=>[n>>>8&255,n&255],vfZ=n=>new Uint8Array(n);
+const vfN=A=>{const u=new Uint8Array(A.length*4),d=new DataView(u.buffer);for(let i=0;i<A.length;i++)d.setUint32(i*4,A[i]);return u};
+const vfRuns=A=>{const R=[];for(const x of A){const l=R.length;if(l&&R[l-1]===x)R[l-2]++;else R.push(1,x)}return R};     // [how many, of what, ...]
+// E: the frames as encoded, {t: tick, key, n: bytes}, and G: those bytes, VF_G frames to a Blob; ts: ticks a second; desc: their decoder's
+// setup; A: the sound (vdAacTrack's) or null; len: seconds
+const VF_G=30;
+async function vfFile(f,E,G,ts,desc,col,A,len){
+ // each frame's place in the file's own order: as they came, a little early where the encoder shuffled them
+ const sh=E.map(e=>e.t).sort((x,y)=>x-y),D=E.reduce((m,e,i)=>Math.max(m,sh[i]-e.t),0),T0=sh[0],end=Math.max(sh[sh.length-1]+1,Math.round(len*ts));
+ const dur=E.map((e,i)=>i+1<E.length?sh[i+1]-sh[i]:end-sh[i]),cts=E.map((e,i)=>e.t-sh[i]+D),shuffled=cts.some(x=>x);
+ const MT=600,ml=Math.round(len*MT),MX=[0,1,0,0,...vfZ(12),0,1,0,0,...vfZ(12),64,0,0,0],made=Math.floor(Date.now()/1000)+2082844800;
+ // the sound's packets from a few before the clip's first moment to its last
+ let P=[],aw=0,au=0,am=0;
+ if(A){const p=A.S.map(s=>A.at+s[2]/A.ts),pk=1024/VD_SRS[A.fi];let i=0,j=p.length;while(i<j&&p[i]+pk<=0)i++;i=Math.max(0,i-3);while(j>i&&p[j-1]>=len+pk)j--;
+  P=A.S.slice(i,j);if(!P.length)A=null;else{const m0=P[0][2];aw=p[i]>0?p[i]:0;au=aw?0:Math.round(-A.at*A.ts)-m0;am=j<A.S.length?A.S[j][2]-m0:P[P.length-1][2]-m0+Math.round(pk*A.ts)}}
+ // both, about a second at a time: some frames, then the sound up to there
+ const VC=[],AC=[],parts=[],vn=[],an=[];let o=0,j=0;
+ for(let c=0;c<G.length;c++){
+  VC.push(o);vn.push(Math.min(VF_G,E.length-c*VF_G));parts.push(G[c]);o+=G[c].size;
+  const to=c+1<G.length?sh[(c+1)*VF_G]/ts:1e9,ta=o,R=[];let n=0;
+  while(j<P.length&&A.at+P[j][2]/A.ts<to){const[a,z]=P[j],r=R[R.length-1];if(r&&r[1]===a)r[1]=a+z;else R.push([a,a+z]);o+=z;j++;n++}
+  for(const[a,z]of R){const u=new Uint8Array(await f.slice(a,z).arrayBuffer());if(u.length!==z-a)throw vfNo('the file ended early');parts.push(u)}
+  if(n){AC.push(ta);an.push(n)}}
+ const t0=Math.round(T0/ts*MT),trak=(id,vol,wh,edts,mts,mdur,kind,mh,stsd,tab)=>vfB('trak',vfB('tkhd',[0,0,0,3],vfU(made),vfU(made),vfU(id),vfZ(4),vfU(ml),vfZ(12),vol,[0,0],MX,wh),vfB('edts',vfB('elst',vfZ(4),vfU(edts.length),...edts.map(e=>[...vfU(e[0]),...vfU(e[1]),0,1,0,0]))),
+  vfB('mdia',vfB('mdhd',vfZ(4),vfU(made),vfU(made),vfU(mts),vfU(mdur),[0x55,0xC4,0,0]),vfB('hdlr',vfZ(8),[...kind].map(c=>c.charCodeAt(0)),vfZ(13)),
+   vfB('minf',mh,vfB('dinf',vfB('dref',vfZ(4),vfU(1),vfB('url ',[0,0,0,1]))),vfB('stbl',vfB('stsd',vfZ(4),vfU(1),stsd),...tab))));
+ const stsc=N=>{const R=[];N.forEach((n,c)=>{if(!c||n!==N[c-1])R.push(c+1,n,1)});return vfB('stsc',vfZ(4),vfU(R.length/3),vfN(R))},stts=A=>{const R=vfRuns(A);return vfB('stts',vfZ(4),vfU(R.length/2),vfN(R))};
+ const keys=[];E.forEach((e,i)=>{if(e.key)keys.push(i+1)});
+ const nclx=col?[vfB('colr',[110,99,108,120],vfH(col[0]),vfH(col[1]),vfH(col[2]),[col[3]?128:0])]:[],stco=(C,b)=>vfB('stco',vfZ(4),vfU(C.length),vfN(C.map(x=>x+b)));
+ const tv=b=>trak(1,[0,0],[...vfU(VW*65536),...vfU(VH*65536)],T0>0?[[t0,4294967295],[ml-t0,D]]:[[ml,D]],ts,end-T0,'vide',vfB('vmhd',[0,0,0,1],vfZ(8)),
+  vfB('avc1',vfZ(6),[0,1],vfZ(16),vfH(VW),vfH(VH),[0,72,0,0,0,72,0,0],vfZ(4),[0,1],vfZ(32),[0,24,255,255],vfB('avcC',desc),...nclx),
+  [stts(dur),...(shuffled?[(R=>vfB('ctts',vfZ(4),vfU(R.length/2),vfN(R)))(vfRuns(cts))]:[]),vfB('stss',vfZ(4),vfU(keys.length),vfN(keys)),stsc(vn),vfB('stsz',vfZ(8),vfU(E.length),vfN(E.map(e=>e.n))),stco(VC,b)]);
+ const ta=b=>{const sr=VD_SRS[A.fi],td=P.map((s,i)=>(i+1<P.length?P[i+1][2]:P[0][2]+am)-s[2]),al=Math.max(1,Math.min(ml-Math.round(aw*MT),Math.round((am-au)/A.ts*MT)));
+  return trak(2,[1,0],vfZ(8),aw?[[Math.round(aw*MT),4294967295],[al,0]]:[[al,au]],A.ts,am,'soun',vfB('smhd',vfZ(8)),
+   vfB('mp4a',vfZ(6),[0,1],vfZ(8),[0,A.ch,0,16],vfZ(4),vfH(sr),[0,0],vfB('esds',vfZ(4),[3,25,0,0,0,4,17,64,21,0,0,0],vfZ(8),[5,2,16|A.fi>>1,(A.fi&1)<<7|A.ch<<3,6,1,2])),
+   [stts(td),stsc(an),vfB('stsz',vfZ(8),vfU(P.length),vfN(P.map(p=>p[1]))),stco(AC,b)])};
+ const ft=vfB('ftyp',[...'mp42'].map(c=>c.charCodeAt(0)),vfZ(4),[...'mp42isomavc1'].map(c=>c.charCodeAt(0)));
+ const mv=b=>vfB('moov',vfB('mvhd',vfZ(4),vfU(made),vfU(made),vfU(MT),vfU(ml),[0,1,0,0,1,0],vfZ(10),MX,vfZ(24),vfU(3)),tv(b),...(A?[ta(b)]:[]));
+ const head=ft.length+mv(0).length+8;if(head+o>4e9)throw vfNo('too big a video');
+ return new Blob([ft,mv(head),new Uint8Array([...vfU(o+8),109,100,97,116]),...parts],{type:'video/mp4'});
+}
+// ---- a small picture of what's on a canvas or in a player, for the looks below: every spot the mean of 16, so that how a browser shrinks a
+// picture hardly shows in it, only its colours and what's where
+const VF_W=36,VF_H=64;
+let vfC=null;
+function vfSmall(src){
+ const w=VF_W*4,h=VF_H*4;if(!vfC){vfC=document.createElement('canvas');vfC.width=w;vfC.height=h}
+ const g=vfC.getContext('2d',{willReadFrequently:true});if(src.draw)src.draw(g,w,h);else g.drawImage(src,0,0,w,h);
+ const d=g.getImageData(0,0,w,h).data,o=new Float32Array(VF_W*VF_H*4);
+ for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){const k=((y>>2)*VF_W+(x>>2))*4;o[k]+=d[i]/16;o[k+1]+=d[i+1]/16;o[k+2]+=d[i+2]/16}
+ return o;
+}
+function vfDiff(a,b){let s=0;for(let i=0;i<a.length;i+=4)s+=Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2]);return s/(a.length*.75)}   // 0 to 255, on average
+// the finished file, opened as anyone would: its size, its length, and at two or three moments the picture that was drawn there
+async function vfCheck(b,K){
+ const v=await vyOpen(b);
+ try{
+  if(v.videoWidth!==VW||v.videoHeight!==VH)throw vfNo('the file didn’t open');
+  if(!(Math.abs(v.duration-VD.len)<.25))throw vfNo('the file’s length is off');
+  const R=[];
+  for(const k of K)if(k.q.length){
+   try{await vyWait(new Promise(ok=>{v.addEventListener('seeked',ok,{once:true});v.currentTime=k.t}),2500)}catch(e){continue}
+   let d=255;for(let i=0;i<6&&d>4;i++){if(i)await new Promise(r=>setTimeout(r,60));const q=vfSmall(v);for(const p of k.q)d=Math.min(d,vfDiff(p,q))}   // (a phone's picture can come a little after its seek)
+   R.push(d);if(d>24)throw vfNo('the file’s picture is off')}
+  return R;
+ }finally{v.done()}
+}
+// ---- making it. o: {cv: the canvas to draw on; hide: without the trail; live: false once it should stop; prog: how far, 0 to 1;
+// look: compare the first frames with the player's picture; soft(): whether to leave the page room to breathe}
+async function vfMake(o){
+ if(!VF_ON())throw vfNo('this browser can’t');
+ const t00=now(),f=VD.f;if(!VD.vf||VD.vf.f!==f)VD.vf={f,k:await vfRead(f)};
+ const{v,a,snd}=VD.vf.k,g=o.cv.getContext('2d'),X=[],S=v.S,TS=v.ts,us=t=>Math.round(t*1e6/TS);
+ if(snd&&!a)throw vfNo('a sound of another kind');
+ // the frames within the clip, in the order they're shown: all of them up to 30 a second, else every second one (60), every fourth (120)
+ const z=Math.round(-v.at*TS),I=S.map((s,i)=>[s[2]-z,i]).sort((x,y)=>x[0]-y[0]);let first=0;while(first+1<I.length&&I[first+1][0]<=0)first++;
+ const L=I.slice(first).filter(x=>x[0]/TS<VD.len+.002),gap=L.slice(1).map((x,i)=>x[0]-L[i][0]).sort((x,y)=>x-y),fps=TS/(gap[gap.length>>1]||TS/30),step=Math.max(1,Math.round(fps/VF_FPS));
+ if(L.length<9||gap[0]<=0)throw vfNo('its frames’ times are odd');
+ L.forEach((x,i)=>{if(i%step===0)X.push({t:Math.max(0,x[0]),raw:S[x[1]][2],i:x[1]})});
+ const need=new Map(X.map((x,i)=>[us(x.raw),i])),sent=new Map(X.map((x,i)=>[us(x.t),i])),at=(M,t)=>{for(const d of[0,1,-1,2,-2])if(M.has(t+d))return M.get(t+d)};if(need.size!==X.length||sent.size!==X.length)throw vfNo('its frames’ times are odd');
+ // from the last whole frame before the first one needed, to the last one needed
+ let lo=Infinity,hi=0;for(const x of X){if(x.i<lo)lo=x.i;if(x.i>hi)hi=x.i}const whole=()=>{while(lo>0&&!(S[lo][3]&&S[lo][2]<=X[0].raw))lo--};whole();if(lo>0){lo--;whole()}   // (and one more: a reader started afresh can lose a frame just after it)
+ const dc={codec:v.codec,description:v.desc,codedWidth:v.w,codedHeight:v.h};
+ let ok=false;try{ok=(await VideoDecoder.isConfigSupported(dc)).supported}catch(e){}if(!ok)throw vfNo('it can’t read '+v.codec.slice(0,4)+' here');
+ let ec=null;for(const codec of['avc1.640028','avc1.4D4028','avc1.42E028','avc1.42E01F']){const c={codec,width:VW,height:VH,bitrate:VF_BPS,framerate:Math.min(VF_FPS,Math.max(1,Math.round(fps/step))),avc:{format:'avc'}};
+  try{if((await VideoEncoder.isConfigSupported(c)).supported){ec=c;break}}catch(e){}}
+ if(!ec)throw vfNo('it can’t write H.264 here');
+ // each frame goes, once and the right way up, onto a canvas of its own, which stands in for the player in everything drawn (VD.pic): its
+ // own size, up to 1,920 along (some phones draw a decoded frame wrongly the second time, so nothing else draws it)
+ const turned=v.rot%180!==0,W=turned?v.h:v.w,H=turned?v.w:v.h,sc=Math.min(1,1920/Math.max(W,H)),C=document.createElement('canvas'),pw=C.width=Math.round(W*sc),ph=C.height=Math.round(H*sc),cg=C.getContext('2d',{alpha:false});
+ C.videoWidth=pw;C.videoHeight=ph;
+ const take=fr=>{if(!v.rot)cg.drawImage(fr,0,0,pw,ph);else{cg.save();cg.translate(pw/2,ph/2);cg.rotate(v.rot*Math.PI/180);const p=turned?ph:pw,q=turned?pw:ph;cg.drawImage(fr,-p/2,-q/2,p,q);cg.restore()}};
+ const draw=t=>{const p=VD.pic,n=VD.noTrail;VD.pic=C;VD.noTrail=!!o.hide;try{vdDraw(g,vdTr(t))}finally{VD.pic=p;VD.noTrail=n}};
+ // the player's picture, at the moment it stands on: if this phone shows the clip in other colours, or another way up, the frames won't do
+ let look=null;if(o.look){const p=$('vd-clip'),q=vfSmall(p);let m=0,d=0;for(let i=1;i<q.length;i+=4)m+=q[i];m/=VF_W*VF_H;for(let i=1;i<q.length;i+=4)d+=Math.abs(q[i]-m);
+  if(d/(VF_W*VF_H)>4)look={t:p.currentTime,q,d:255,n:0}}          // (a picture that's all one tone: the player has none yet)
+ const near=t=>look&&!err&&look.n<40&&Math.abs(t-look.t)<.2,see=()=>{look.n++;look.d=Math.min(look.d,vfDiff(look.q,vfSmall(C)))};
+ const wait=new Map(),E=[],G=[],buf=[],K=[.25,.5,.8].map(x=>({at:Math.min(X.length-3,Math.max(2,Math.floor(X.length*x))),t:0,q:[]}));
+ let err=null,desc=null,col=null,wake=null,done=false,moves=0;const kick=()=>{moves++;if(wake){const w=wake;wake=null;w()}},bad=e=>{err=err||e||vfNo('it stopped');kick()};
+ const tick=ms=>new Promise(r=>{const t=setTimeout(()=>{wake=null;r()},ms);wake=()=>{clearTimeout(t);r()}}),breathe=()=>new Promise(r=>setTimeout(r,0));
+ const dec=new VideoDecoder({error:bad,output:fr=>{const i=at(need,fr.timestamp);
+  if(i==null||wait.has(i)||err||done)fr.close();else wait.set(i,fr);kick()}});   // (one of the frames between: not drawn)
+ const enc=new VideoEncoder({error:bad,output:(c,m)=>{const b=new Uint8Array(c.byteLength);c.copyTo(b);const i=at(sent,c.timestamp);if(i==null)return bad(vfNo('a frame came back at another time'));
+  E.push({t:X[i].t,key:c.type==='key',n:b.length});buf.push(b);if(buf.length===VF_G)G.push(new Blob(buf.splice(0)));const q=m&&m.decoderConfig;if(q){if(q.description&&!desc){const d=q.description;desc=ArrayBuffer.isView(d)?new Uint8Array(d.buffer.slice(d.byteOffset,d.byteOffset+d.byteLength)):new Uint8Array(d.slice(0))}
+   const s=q.colorSpace,cp={bt709:1,bt470bg:5,smpte170m:6}[s&&s.primaries],ct={bt709:1,smpte170m:6,'iec61966-2-1':13}[s&&s.transfer],cm={bt709:1,bt470bg:5,smpte170m:6}[s&&s.matrix];if(!col&&cp&&ct&&cm)col=[cp,ct,cm,s.fullRange?1:0]}kick()}});
+ try{
+  dec.configure(dc);enc.configure(ec);
+  // the file's bytes, a few MB at a time
+  let win=null;const bytes=async i=>{const s=S[i];if(!win||s[0]<win.a||s[0]+s[1]>win.b){let b=s[0]+s[1];for(let j=i+1;j<=hi&&S[j][0]>=s[0]&&S[j][0]+S[j][1]-s[0]<=3<<20;j++)b=Math.max(b,S[j][0]+S[j][1]);win={a:s[0],b,u:new Uint8Array(await f.slice(s[0],b).arrayBuffer())}}
+   if(win.u.length<s[0]+s[1]-win.a)throw vfNo('the file ended early');return win.u.subarray(s[0]-win.a,s[0]-win.a+s[1])};
+  let i=lo,e=0,flushed=false,last=0,t1=now(),drew=0;const big=v.w*v.h>3e6?3:6;
+  while(e<X.length){
+   if(err)throw err;if(!o.live())throw vfNo('stopped');
+   while(i<=hi&&dec.decodeQueueSize<8&&(wait.size<big||!wait.has(e)&&wait.size<24)&&!err){const s=S[i];if(s[2]<S[lo][2]&&i>lo){i++;continue}const d=await bytes(i);if(err||!o.live())break;dec.decode(new EncodedVideoChunk({type:s[3]?'key':'delta',timestamp:us(s[2]),data:d}));i++;moves++}
+   if(i>hi&&!flushed&&!err){flushed=true;dec.flush().then(()=>{done=true;kick()},bad)}
+   let n=0;
+   while(e<X.length&&wait.has(e)&&enc.encodeQueueSize<4&&!err&&n<(o.soft&&o.soft()?1:3)){
+    const fr=wait.get(e),x=X[e];wait.delete(e);
+    try{take(fr)}finally{fr.close()}
+    if(near(x.t/TS))see();
+    draw(x.t/TS);
+    for(const k of K)if(Math.abs(e-k.at)<=1){k.q.push(vfSmall(o.cv));if(e===k.at)k.t=(x.t+X[e+1].t)/2/TS}
+    const out=new VideoFrame(o.cv,{timestamp:us(x.t),duration:us((e+1<X.length?X[e+1].t:VD.len*TS)-x.t)||1});
+    try{enc.encode(out,{keyFrame:e%Math.round(2*VF_FPS)===0})}finally{out.close()}
+    e++;n++;moves++;
+   }
+   if(done&&e<X.length&&!wait.has(e))throw vfNo('frame '+e+' of '+X.length+' never came');
+   if(n){o.prog(.95*e/X.length);drew+=n;if(drew>5||o.soft&&o.soft()){drew=0;await breathe()}continue}
+   if(moves!==last){last=moves;t1=now()}else if(now()-t1>5000&&!document.hidden)throw vfNo('it stopped answering at frame '+e+' of '+X.length);
+   await tick(40);
+  }
+  const fin=await Promise.race([enc.flush().then(()=>1),new Promise(r=>setTimeout(r,8000))]);if(err)throw err;if(!fin)throw vfNo('it never finished');
+  if(E.length!==X.length)throw vfNo(E.length+' frames came out of '+X.length);if(!desc)throw vfNo('no setup for its frames');
+  if(look&&look.n&&look.d>22)throw vfNo('its colours or its way up differ from the player’s ('+look.d.toFixed(1)+')');
+  if(!o.live())throw vfNo('stopped');
+  if(buf.length)G.push(new Blob(buf.splice(0)));
+  const b=await vfFile(f,E,G,TS,desc,col,a,VD.len),t2=now(),chk=await vfCheck(b,K);
+  if(!o.live())throw vfNo('stopped');
+  return{b,n:X.length,of:L.length,s:(now()-t00)/1000,chk:(now()-t2)/1000,codec:ec.codec,from:v.codec,fps:Math.round(fps/step),look:look&&look.n?+look.d.toFixed(1):null,same:chk.map(x=>+x.toFixed(1))};
+ }finally{done=true;for(const fr of wait.values())fr.close();wait.clear();for(const c of[dec,enc])try{if(c.state!=='closed')c.close()}catch(e){}C.width=C.height=0}
+}
+// ---- ahead of the tap. Nothing has to be played, so nothing has to wait for one: once a clip's tries are settled its video is begun, quietly,
+// and Add the cards only has the rest to do; and once a video is there, so is the other one (without the trail, or with it) begun, so that
+// Hide trail and Show trail only swap them. VD.job: the one being made, {k: 1 without the trail, p: how far, fg: someone's waiting for it,
+// done: a promise of vfMake's answer, or null}. VD.pre: those that are finished and not asked for yet, for these very tries and trail
+const VF_EARLY=true;
+let vfHid=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)vfHid++});   // (a phone may take its decoder back from a page that's put away)
+const vfPre=k=>{const P=VD.pre,r=P&&P.plan===VD.plan&&P.trail===VD.trail&&P.seats===vfSeats()?P.r[k]:null;if(r)P.r[k]=null;return r||null};
+const vfSeats=()=>VD.plan.map(p=>p.T.title+'|'+p.T.sub+'|'+p.a.k).join();      // (what the cards say, should it change meanwhile)
+function vfJob(k,look){
+ if(VD.job&&VD.job.k===k)return VD.job;vfDrop();
+ const J={k,p:0,fg:false,stop:false,no:'',hid:vfHid},tok=VD.tok,plan=VD.plan,trail=VD.trail,seats=vfSeats(),cv=document.createElement('canvas');cv.width=VW;cv.height=VH;
+ const live=()=>!J.stop&&tok===VD.tok&&plan===VD.plan&&trail===VD.trail&&(!VD.busy||J.fg&&!VD.stop);
+ J.done=(async()=>{await new Promise(r=>setTimeout(r,300));let r=null;
+  try{if(live())r=await vfMake({cv,hide:k===1,live,look,soft:()=>!J.fg,prog:p=>{J.p=p;if(J.fg){vdProg(p);if(!$('vd-cv').hidden)$('vd-cv').getContext('2d').drawImage(cv,0,0)}}});if(!live())r=null}
+  catch(e){r=null;J.no=String(e&&e.message||e);if(!J.fg&&live()&&J.hid===vfHid)VD.fast={no:J.no}}
+  if(VD.job===J)VD.job=null;cv.width=cv.height=0;
+  if(r&&!J.fg){if(!(VD.pre&&VD.pre.plan===plan&&VD.pre.trail===trail&&VD.pre.seats===seats))VD.pre={plan,trail,seats,r:[null,null]};VD.pre.r[k]=r;vfNext()}
+  return r})();
+ return VD.job=J;
+}
+// what's worth making next: this version of the video, then the other one, where there's a trail to leave out
+function vfNext(){
+ if(!VF_EARLY||!VF_ON()||VD.busy||VD.job||!VD.plan.length||VD.fast&&VD.fast.no)return;
+ const k=VD.noTrail?1:0,has=i=>!!(VD.mk&&VD.mk[i]||VD.pre&&VD.pre.plan===VD.plan&&VD.pre.trail===VD.trail&&VD.pre.r[i]);
+ if(!has(k))vfJob(k,true);else if(VD.trail&&VD.trail.size&&!has(1-k))vfJob(1-k,false);
+}
+function vfDrop(){if(VD.job){VD.job.stop=true;VD.job=null}}
+// the video asked for: the one that's ready, the one on its way, or one from the start. In the tap's own turn; its answer is vfMake's, or null
+function vfGet(k,o){
+ const r=vfPre(k),J=VD.job&&VD.job.k===k?VD.job:null,h=J?J.hid:vfHid,again=()=>vfHid!==h&&!VD.stop;   // (put away meanwhile: once more, then)
+ if(r)return Promise.resolve(r);if(VD.fast&&VD.fast.no){vfDrop();return null}   // (this clip has failed that way once: not again)
+ if(J){J.fg=true;vdProg(J.p);return J.done.then(r=>{if(r||VD.stop)return r;if(again())return vfMake(o);throw vfNo(J.no||'it came to nothing')})}
+ vfDrop();return vfMake(o).catch(e=>{if(again())return vfMake(o);throw e});
+}
+// ---- the clip's pictures for Use video, out of its file as well. The player has to be sent to each of them, some hundreds: it starts over
+// from the last whole frame every time, and a phone's picture comes late after it. This reads on from one to the next. Only what shows is
+// the same: the frame the player would show at that moment. veSeek and vePic (video_end.js) ask it while it's there (VD.rd), else the player.
+// {v: the player it stands in for, to(t): goes to the clip's second t, draw(g, w, h): its picture there, as drawImage puts the player's, close()}
+// Off: it's three times as fast, and with colours converted alike it gives the very same calls, ticks and seats; but a browser can round a decoded
+// frame's colours by 1 in 255 against the player's, and the finder's ticks and dots move a little with even that.
+const VF_PICS=false;
+async function vfPics(){
+ if(!VF_PICS)throw vfNo('not used');if(!VF_ON())throw vfNo('this browser can’t');
+ const f=VD.f,p=$('vd-clip');if(!VD.vf||VD.vf.f!==f)VD.vf={f,k:await vfRead(f)};
+ const{v}=VD.vf.k,S=v.S,TS=v.ts,us=t=>Math.round(t*1e6/TS),z=Math.round(-v.at*TS),dc={codec:v.codec,description:v.desc,codedWidth:v.w,codedHeight:v.h};
+ let ok=false;try{ok=(await VideoDecoder.isConfigSupported(dc)).supported}catch(e){}if(!ok)throw vfNo('it can’t read '+v.codec.slice(0,4)+' here');
+ const I=S.map((s,i)=>[s[2],i]).sort((x,y)=>x[0]-y[0]),by=new Map(I.map((x,j)=>[us(x[0]),j]));if(by.size!==I.length)throw vfNo('its frames’ times are odd');
+ const turned=v.rot%180!==0;if((turned?v.h:v.w)!==p.videoWidth||(turned?v.w:v.h)!==p.videoHeight)throw vfNo('its size differs from the player’s');
+ let err=null,wake=null,pos=-1,want=0,ended=false,shut=false,past=0;const got=new Map(),kick=()=>{if(wake){const w=wake;wake=null;w()}},bad=e=>{if(!shut)err=err||e;kick()},tick=ms=>new Promise(r=>{const t=setTimeout(()=>{wake=null;r()},ms);wake=()=>{clearTimeout(t);r()}});
+ const dec=new VideoDecoder({error:bad,output:fr=>{let j=null;for(const d of[0,1,-1,2,-2])if(by.has(fr.timestamp+d)){j=by.get(fr.timestamp+d);break}if(j==null||j<want||j>want+48||shut||got.has(j))fr.close();else{got.set(j,fr);if(j>want)past++}kick()}});   // (past: how many later ones have come since)
+ let win=null;const bytes=async i=>{const s=S[i];if(!win||s[0]<win.a||s[0]+s[1]>win.b){let b=s[0]+s[1];for(let j=i+1;j<S.length&&S[j][0]>=s[0]&&S[j][0]+S[j][1]-s[0]<=1<<20;j++)b=Math.max(b,S[j][0]+S[j][1]);win={a:s[0],b,u:new Uint8Array(await f.slice(s[0],b).arrayBuffer())}}
+  if(win.u.length<s[0]+s[1]-win.a)throw vfNo('the file ended early');return win.u.subarray(s[0]-win.a,s[0]-win.a+s[1])};
+ let on=null;                                         // the frame it's on
+ const R={v:p,n:0,again:0,j:-1,close(){shut=true;for(const fr of got.values())fr.close();got.clear();if(on)on.close();on=null;try{if(dec.state!=='closed')dec.close()}catch(e){}if(VD.rd===R)VD.rd=null},
+  draw(g,w,h){if(!v.rot)return void g.drawImage(on,0,0,w,h);g.save();g.translate(w/2,h/2);g.rotate(v.rot*Math.PI/180);const p=turned?h:w,q=turned?w:h;g.drawImage(on,-p/2,-q/2,p,q);g.restore()}};
+ let from=0;                                          // the whole frame it last started from
+ R.to=async t=>{
+  const x=t*TS+z+TS*2e-5;let a=0,b=I.length-1;while(a<b){const m=(a+b+1)>>1;if(I[m][0]<=x)a=m;else b=m-1}   // the last frame begun by then
+  if(a===R.j)return;const i=I[a][1];
+  if(err)throw err;want=a;for(const[j,fr]of got)if(j<a){fr.close();got.delete(j)}
+  if(!got.has(a)){
+   const whole=j=>{while(j>0&&!(S[j][3]&&S[j][2]<=S[i][2]))j--;return j};let k=whole(i);
+   // on from where it is, where that's nearer; from the whole frame before it, where it's been passed or a later one is on the way. The reader
+   // isn't started over for that, only handed that whole frame next: one started afresh can lose a frame just after it (Chrome's own does)
+   const go=j=>{for(const fr of got.values())fr.close();got.clear();if(dec.state!=='configured')dec.configure(dc);pos=from=j;ended=false;R.again++;past=0};
+   if(pos<0||ended||i<pos-12||I[a][0]<R.at||k>pos)go(k);past=0;
+   let ahead=4,t0=now(),lost=0;const end=t0+4000;
+   while(!got.has(a)){
+    if(err)throw err;if(shut||VD.f!==f)throw vfNo('stopped');if(now()>end)throw vfNo('it stopped answering');
+    if(past>9){if(lost++)throw vfNo('a frame never came');go(k>0?whole(k-1):k);ahead=4;t0=now()}   // (well past it, and it never came: once more, from one whole frame earlier)
+    if(pos<S.length&&pos<=i+ahead&&dec.decodeQueueSize<8){const s=S[pos];if(!(s[2]<S[from][2]&&pos>from)){const d=await bytes(pos);if(err||shut)continue;dec.decode(new EncodedVideoChunk({type:s[3]?'key':'delta',timestamp:us(s[2]),data:d}))}pos++;continue}
+    if(pos>=S.length&&!ended){ended=true;dec.flush().then(kick,bad)}
+    await tick(8);if(!got.has(a)&&now()-t0>12){t0=now();if(ahead<40)ahead+=3}
+   }}
+  if(on)on.close();on=got.get(a);got.delete(a);R.j=a;R.at=I[a][0];R.n++;
+ };
+ R.at=-Infinity;
+ // the same picture as the player's, where it stands now? Else the player's are used, as before
+ // (or that of a frame or two beside it: a phone's player can be a moment behind)
+ try{const q=vfSmall(p),t=p.currentTime,one=1/((VD.fps||30)/(VD.slow?VD.slow.k:1));R.d=255;
+  for(const k of[-2,-1,0,1,2]){await R.to(Math.max(0,Math.min(VD.len-.01,t+k*one)));R.d=Math.min(R.d,vfDiff(q,vfSmall(R)))}
+  if(R.d>3)throw vfNo('its pictures differ from the player’s ('+R.d.toFixed(1)+')')}catch(e){R.close();throw e}
+ return R;
 }
 
 (async()=>{
