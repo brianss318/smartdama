@@ -6,7 +6,7 @@
 <meta name="format-detection" content="telephone=no">
 <meta name="robots" content="noindex">
 <title>SmartDama video</title>
-<!-- The video page (page build 41, question 51). SmartDama's dashboard opens it with its tries in
+<!-- The video page (page build 42, question 51). SmartDama's dashboard opens it with its tries in
      the link (after the #, so they never leave the phone). It's on HTTPS so it can offer the phone's share
      sheet: Save Video, TikTok, Messages. The video is made here, on the phone, with video_core.js. -->
 <style>
@@ -145,8 +145,9 @@ const VDH={demo:false,ready:async()=>{},demoItems:()=>[],steps:null,
  // page build 65: the try's replay from the link (vdRpDec), or null; t, the try's time as its item has it, tells apart
  // two tries with one id (without it, the newest). Read-only.
  replay:(id,t)=>{const L=DATA&&DATA.rp?DATA.rp.get(id):null;if(!L)return null;return t==null?L[0]:L.find(r=>Math.abs(r.t-t)<1)||null},
+ // (page build 68: a link made away from Ishi, away: no trip back, which can't reach it; noneWhy says what's missing)
  async again(f,B,dur,B0){
-  if(!vdNewer(B,dur,B0)||!DATA.ret||!DATA.rt||f===BACK||!window.indexedDB)return false;
+  if(!vdNewer(B,dur,B0)||!DATA.ret||!DATA.rt||DATA.away||f===BACK||!window.indexedDB)return false;
   vdSay('Getting your tries…','');
   try{await VDK.keep(f)}catch(e){return false}
   location.replace(DATA.ret+'#vd-again');return true},
@@ -154,7 +155,17 @@ const VDH={demo:false,ready:async()=>{},demoItems:()=>[],steps:null,
  close:()=>history.back(),
  // page build 55: what the video changed goes to Ishi through the dashboard: the clip waits here (as for #vd-again)
  // while the dashboard sends the changes and reads them back, then opens this page again with them and &r=1
+ // page build 68: undo the video's changes to these tries, through the dashboard (#vd-rv), as for amend; only from a
+ // dashboard that takes it (undo) and not away from Ishi
+ canRevert:()=>!!(DATA&&DATA.undo&&!DATA.away&&DATA.ret&&DATA.rt&&window.indexedDB),
+ async revert(ids,f){
+  if(!VDH.canRevert()||!f)return false;
+  try{await VDK.keep(f)}catch(e){return false}
+  location.replace(DATA.ret+'#vd-rv='+ids.join(',')+(DATA.k?'&k='+DATA.k:''));
+  return'away'},
+ // (page build 68: from a link made away from Ishi, 'off': not sent, since the dashboard can't reach it there either)
  async amend(ch,f){
+  if(DATA&&DATA.away)return'off';
   if(!DATA||!DATA.ret||!DATA.rt||!window.indexedDB||!f)return false;
   try{await VDK.keep(f)}catch(e){return false}
   location.replace(DATA.ret+'#vd-am='+ch.map(c=>c.id+':'+c.k+':'+c.cup).join(',')+(DATA.k?'&k='+DATA.k:''));
@@ -407,7 +418,7 @@ const vdClock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 async function vdGot(f){
  if(!f||VD.busy)return;
  const tok=++VD.tok;
- vdFree();VD.f=f;VD.plan=[];VD.enh=false;VD.trail=new Map();VD.fps=30;VD.fresh=false;vdSeatRestore();if($('vd-enh'))$('vd-enh').hidden=true;$('vd-out').hidden=true;$('vd-cv').hidden=false;$('vd-list').innerHTML='';$('vd-note').textContent='';
+ vdFree();if(typeof VE_LIGHT!=='undefined'){VE_LIGHT=null;VE_WALL=0}VD.finder=null;VD.f=f;VD.plan=[];VD.enh=false;VD.trail=new Map();VD.fps=30;VD.fresh=false;vdSeatRestore();if($('vd-enh'))$('vd-enh').hidden=true;$('vd-out').hidden=true;$('vd-cv').hidden=false;$('vd-list').innerHTML='';$('vd-note').textContent='';
  vdShow('main');vdSay('Reading the clip…','');vdAct([]);
  const g=$('vd-cv').getContext('2d');$('vd-cv').width=VW;$('vd-cv').height=VH;g.fillStyle='#1a0d0a';g.fillRect(0,0,VW,VH);
  const v=$('vd-clip');VD.url=URL.createObjectURL(f);v.src=VD.url;v.muted=true;
@@ -477,9 +488,22 @@ function vdReady(){
   vdAct([['Choose another clip',vdOpen]]);return;
  }
  vdSay(n+(n==1?' try':' tries')+' in this clip',ok+' landed');
- vdAct([['Add the cards',vdMake],['Another clip',vdOpen,1]]);
+ vdAct([['Add the cards',vdMake],...(vdUndoable()?[['Undo the video’s changes',vdUndo,1]]:[]),['Another clip',vdOpen,1]]);
  $('vd-note').textContent='';vdProg(null);
  vdEnhShow();
+}
+// ---- page build 68: undo what the video changed in this clip's tries: Ishi puts back its own calls (stand build 65,
+// "hist_revert id"), through the page that hosts this (VDH.revert; VDH.canRevert says when it can)
+const vdUndoable=()=>!VDH.demo&&typeof VDH.revert==='function'&&(!VDH.canRevert||VDH.canRevert())&&VD.plan.some(p=>p.a&&p.a.v);
+async function vdUndo(){
+ if(VD.busy||!vdUndoable())return;
+ const ids=[...new Set(VD.plan.filter(p=>p.a&&p.a.v).map(p=>p.a.id))],tok=VD.tok,n=ids.length;
+ VD.busy=true;vdSay('Undoing the video’s changes…',n+(n==1?' try':' tries'));vdAct([]);
+ let ok=false;try{ok=await VDH.revert(ids,VD.f)}catch(e){ok=false}finally{VD.busy=false}
+ if(ok==='away'||tok!==VD.tok)return;                 // the page that hosts this went to Ishi with them; it comes back
+ if(ok){VD.atts=VDH.items().sort((x,y)=>x.t-y.t);vdReplan()}
+ vdReady();
+ vdSay(ok?'Back to Ishi’s calls':'Not undone',ok?n+(n==1?' try':' tries'):'Ishi didn’t take it');
 }
 // ---- page build 55: Use video to enhance tracking (Dec 22: the tracking takes whatever the video can add to it).
 // For each landed or bounced-out try in the clip, vdEnded() (video_end.js, CodeGen's)
@@ -517,10 +541,11 @@ function vdEnhWindow(i){                              // the hold, in the clip's
 async function vdEnhance(){
  if(VD.busy||!vdEndOk()||!vdPlaceSure())return;
  const L=vdEnhJudge();if(!L.length)return;
- const tok=VD.tok,v=$('vd-clip'),ch=[];let n=0,seen=0;
+ const tok=VD.tok,v=$('vd-clip'),ch=[],ask=[];let n=0,seen=0;VD.sees=null;
  VD.busy=true;$('vd-enh').hidden=true;vdAct([]);vdWake(true);
  try{
   try{await v.play();v.pause()}catch(e){}           // (an iPhone gives frames to a clip that has played once)
+  if(typeof vdLight==='function'){try{await vdLight(tok)}catch(e){}if(tok!==VD.tok)return}   // the clip's light and wall, before anything looks for the tama
   for(let i=0;i<VD.plan.length;i++){
    const p=VD.plan[i];if(!(p.a.k==1||p.a.k==4))continue;
    n++;vdSay('Reading the video…',n+' of '+L.length);vdProg((n-1)/L.length);
@@ -538,6 +563,7 @@ async function vdEnhance(){
      VD.seats.set(vdSeatKey(p.a),{seat:p.a.seat,words:w||null})}
    }
    if(r)seen++;
+   if(p.a.k==1&&p.h!=null&&!(r&&r.end!=='?'))ask.push(p);   // page build 68: a catch it couldn't tell (vdSecondLook, below)
    if(r&&((p.a.k==1&&r.end==='stay')||(p.a.k==4&&r.end==='off')))VD.chk.add(vdSeatKey(p.a));   // page build 65: it agreed (a tick)
    const cup=p.a.cup!=null?p.a.cup:-1;
    if(r&&p.a.k==1&&r.end==='off')ch.push({id:p.a.id,k:4,cup});
@@ -549,6 +575,27 @@ async function vdEnhance(){
    if(tok!==VD.tok||nt<0)return;
    if(nt)vdTrailSave();
   }
+  // page build 68: a change to Ishi's result needs two witnesses who can't mislead each other. In another light or another room the
+  // stay check can miss a tama in plain sight and take the ken for empty (42 wrong changes on 12 filmed clips, mirrored, darkened,
+  // warmed and the like). So where it would change a try, the tama is followed once more from its landing on, by a finder that
+  // learned its colour in this clip and without the replay's word (vdSecondLook): only if that sees the same does it change. The
+  // same look settles a catch the check couldn't tell; a bounce-out it couldn't tell gets its tick from the path already read. And
+  // where the finder doesn't know the tama (VD.sees false), the video has no say at all: no changes, no ticks, no dots.
+  {
+   const aft=id=>{const t=VD.trail&&VD.trail.get(id);return t&&t.after||{n:0,on:0}};
+   // in a light or a room the grey rule wasn't made for (vdLight learned the tama's colour there), what's seen is sure enough to
+   // agree with Ishi, not to overrule it
+   const strange=!!(VD.finder&&VD.finder.F&&VD.finder.F.usual===false);
+   const look=async id=>{const j=VD.plan.findIndex(p=>p.a.id===id),p=VD.plan[j];if(!p)return null;
+    vdSay('Looking again…','');try{return vtSays(await vdSecondLook(tok,p,Math.max(vdEnhWindow(j)[1],p.h+.5)))}catch(e){return null}};
+   for(let i=ch.length-1;i>=0;i--){const s=VD.sees&&!strange?await look(ch[i].id):null;if(tok!==VD.tok)return;
+    if(s!==(ch[i].k===4?'off':'stay'))ch.splice(i,1)}
+   if(VD.sees){
+    for(const p of ask){const s=await look(p.a.id);if(tok!==VD.tok)return;if(s==='stay'){VD.chk.add(vdSeatKey(p.a));seen++}}
+    for(const p of VD.plan){const t=aft(p.a.id);if(p.a.k!=4||t.n<4||t.on>.2*t.n||VD.chk.has(vdSeatKey(p.a))||ch.some(c=>c.id===p.a.id))continue;
+     VD.chk.add(vdSeatKey(p.a));seen++}}
+   if(VD.sees===false){VD.chk.clear();VD.seats.clear();seen=0}
+  }
   if(VD.seats.size||VD.chk.size)vdSeatSave();         // page build 65: the cards and the list with the video's seats and ticks
   vdReplan();
  }finally{VD.busy=false;vdProg(null);vdWake(false)}
@@ -556,12 +603,14 @@ async function vdEnhance(){
  if(VD.trail&&VD.trail.size)await vdStill(tok);
  if(tok!==VD.tok)return;
  const trailed=VD.trail&&VD.trail.size?' · the tama’s path on '+VD.trail.size:'';
- if(!ch.length){vdSay(seen?'The video agrees with Ishi':'The video can’t check these tries',(seen?seen+(seen==1?' try':' tries')+' checked':'')+trailed);
+ if(!ch.length){if(VD.sees===false)vdSay('The tama is hard to see in this clip','Ishi’s results stand. More light, or another angle, shows it better.');
+  else vdSay(seen?'The video agrees with Ishi':'The video can’t check these tries',(seen?seen+(seen==1?' try':' tries')+' checked':'')+trailed);
   vdAct([['Add the cards',vdMake],['Another clip',vdOpen,1]]);return}
  vdSay('Saving to Ishi…',ch.length+(ch.length==1?' try':' tries')+' changed');
  let ok=false;try{ok=await VDH.amend(ch,VD.f)}catch(e){ok=false}
  if(ok==='away'||tok!==VD.tok)return;                // the page that hosts this went to Ishi with them; it comes back
- if(!ok){vdSay('Ishi didn’t take the changes',ch.length+(ch.length==1?' try':' tries')+' the video saw differently');
+ // page build 68: 'off', the link was made away from Ishi: not sent, and the cards keep Ishi's calls
+ if(!ok||ok==='off'){vdSay(ok==='off'?'Not saved to Ishi':'Ishi didn’t take the changes',(ok==='off'?'It isn’t reachable from here · ':'')+ch.length+(ch.length==1?' try':' tries')+' the video saw differently');
   vdAct([['Add the cards',vdMake],['Another clip',vdOpen,1]]);return}
  VD.atts=VDH.items().sort((x,y)=>x.t-y.t);vdReplan();vdReady();
  vdSay(ch.length+(ch.length==1?' try':' tries')+' changed by the video',VD.plan.length+(VD.plan.length==1?' try':' tries')+' in this clip');
@@ -834,25 +883,51 @@ const VE_SIDE = 0.12;                                            // nothing this
 const VE_MIN_WIN = 0.15;                                         // a shorter window is "?"
 const VE_MEM = {clip: '', rs: [], still: null};                  // what this clip has taught it
 
-// the wall's share of colour (its spread over its brightest), at the frame's right edge: the grey to stay under
+// a frame filmed in poor light, lifted (Dec 23). Every rule here was set on frames whose brightest things read about 215, and at half
+// that the tama and the ken both fell outside theirs: 10 filmed catches of 129, darkened, were read as bounced out. So where 95
+// pixels in 100 are under 190, the frame is brightened to put that mark at 215, by 2.6 times at most. In normal light: untouched.
+// VE_LIGHT: the light and wall of the clip that's open, once learned (vdLight, video_trail.js): {g: gains for red, green and blue, grey:
+// whether the grey rule does in that light; if not, lo and hi: the tama's brightness}. null: as the rules were made
+let VE_LIGHT = null;
+// VE_WALL: which edge of the picture says how much colour the wall has, in the clip that's open: 0 the more coloured one, 1 the less (vdLight:
+// the one with which the finder sees the tama fall)
+let VE_WALL = 0;
+function veLift(px) {
+  if (VE_LIGHT) { const [a, b, c] = VE_LIGHT.g; for (let i = 0; i < px.length; i += 4) { px[i] *= a; px[i + 1] *= b; px[i + 2] *= c } return px }
+  const h = new Uint32Array(256); let n = 0, c = 0, q = 255;
+  for (let i = 0; i < px.length; i += 92) { h[Math.max(px[i], px[i + 1], px[i + 2])]++; n++ }
+  for (; q > 0; q--) { c += h[q]; if (c >= 0.05 * n) break }
+  if (q >= 190) return px;
+  const g = Math.min(2.6, 215 / Math.max(1, q));
+  for (let i = 0; i < px.length; i += 4) { px[i] *= g; px[i + 1] *= g; px[i + 2] *= g }   // (the array holds at 255 by itself)
+  return px;
+}
+// the wall's share of colour (its spread over its brightest), at the frame's edges: the grey to stay under
 function veSat(px, W, H) {
-  const v = [];
-  for (let y = Math.round(0.08 * H); y < 0.5 * H; y += 2)
-    for (let x = Math.round(0.86 * W); x < 0.97 * W; x += 2) {
-      const j = (y * W + x) * 4, r = px[j], g = px[j + 1], b = px[j + 2];
-      const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-      if (mx > 100) v.push((mx - mn) / mx);
-    }
-  if (v.length < 20) return VE_SAT_LO;
-  v.sort((p, q) => p - q);
-  return Math.min(VE_SAT_HI, Math.max(VE_SAT_LO, v[v.length >> 1] - VE_SAT_GAP));
+  // Dec 23: at the left edge too, and the more coloured of the two counts. Filmed the other way round, the right edge was the white
+  // door, and the tama fell outside the grey: 14 of 129 filmed tries, mirrored, were read wrong.
+  const side = (x0, x1) => {
+    const v = [];
+    for (let y = Math.round(0.08 * H); y < 0.5 * H; y += 2)
+      for (let x = Math.round(x0 * W); x < x1 * W; x += 2) {
+        const j = (y * W + x) * 4, r = px[j], g = px[j + 1], b = px[j + 2];
+        const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+        if (mx > 100) v.push((mx - mn) / mx);
+      }
+    if (v.length < 20) return 0;
+    v.sort((p, q) => p - q);
+    return v[v.length >> 1];
+  };
+  const a = side(0.86, 0.97), b = side(0.03, 0.14), s = VE_WALL && a && b ? Math.min(a, b) : Math.max(a, b);
+  return s ? Math.min(VE_SAT_HI, Math.max(VE_SAT_LO, s - VE_SAT_GAP)) : VE_SAT_LO;
 }
 function veMasks(px, W, H) {
-  const n = W * H, grey = new Uint8Array(n), dark = new Uint8Array(n), dim = new Uint8Array(n), sat = veSat(px, W, H);
+  const n = W * H, grey = new Uint8Array(n), dark = new Uint8Array(n), dim = new Uint8Array(n), sat = veSat(px, W, H), own = VE_LIGHT && !VE_LIGHT.grey ? VE_LIGHT : null;
   for (let i = 0, j = 0; i < n; i++, j += 4) {
     const r = px[j], g = px[j + 1], b = px[j + 2];
     const mx = r > g ? (r > b ? r : b) : (g > b ? g : b), mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
     if (mx <= VE_DARK) dark[i] = 1;
+    else if (own) { if (mx >= own.lo && mx <= own.hi && r > 0.983 * g && r < 1.143 * g && b > 0.89 * g && b < 1.035 * g) grey[i] = 1 }   // the tama's own colour, brought to the usual light
     else if (mx - mn <= sat * mx && mx >= VE_GREY_LO && mx <= VE_GREY_HI) grey[i] = 1;
     if (mx <= VE_DIM && mx - mn <= 0.22 * mx) dim[i] = 1;   // black or a lit, blurred black: no colour, not bright
   }
@@ -1017,10 +1092,10 @@ function veDecide(reads, said) {
   // but one frame alone doesn't overrule Ishi's catch, with the tama on the ken in none and the ken empty in none (a
   // tama cut off at the picture's edge, and something round elsewhere: a true catch read "off" so, Dec 22)
   const lone = said === 'stay' && !nOn && reads.filter(f => f.away).length < 2 && !reads.some(f => f.empty);
-  if (a && !lone) return {end: 'off', conf: 0.9, why: 'away from the ken at ' + a.t.toFixed(2) + ' s'};
+  if (a && !lone) return {end: 'off', rule: 'away', conf: 0.9, why: 'away from the ken at ' + a.t.toFixed(2) + ' s'};
   // or the ken in the picture with nothing on it or near it through the window: at the end and in 3 more of 5 frames
   const nE = reads.filter(f => f.empty).length;
-  if (reads.length >= 5 && reads[0].empty && nE >= 4 && !nOn) return {end: 'off', conf: 0.8, why: 'the ken empty in ' + nE + ' of ' + reads.length + ' frames, the tama on it in none'};
+  if (reads.length >= 5 && reads[0].empty && nE >= 4 && !nOn) return {end: 'off', rule: 'empty', conf: 0.8, why: 'the ken empty in ' + nE + ' of ' + reads.length + ' frames, the tama on it in none'};
   const anyAway = reads.some(f => f.away), contra = reads.some(f => f.ball && !f.on), endOn = reads.length && reads[0].on;
   if (!anyAway && endOn && !contra && nOn >= 3) return {end: 'stay', conf: 0.9, why: 'on the ken in ' + nOn + ' of ' + reads.length + ' frames'};
   if (!anyAway && said === 'stay' && !contra && (nOn >= 3 || (endOn && nOn >= 2))) return {end: 'stay', conf: 0.7, why: 'on the ken in ' + nOn + ' of ' + reads.length + ' frames, as Ishi said'};
@@ -1058,7 +1133,7 @@ function veSeek(v, t) {
 async function veGrab(v, t, W, H) {
   if (!(await veSeek(v, t))) return null;
   veG.drawImage(v, 0, 0, W, H);
-  return veG.getImageData(0, 0, W, H).data;
+  return veLift(veG.getImageData(0, 0, W, H).data);
 }
 async function vdEnded(v, a, b, said) {
   if (!(b - a >= VE_MIN_WIN)) return {end: '?', conf: 0, why: 'a window under 0.15 s'};
@@ -1084,7 +1159,7 @@ async function vdEnded(v, a, b, said) {
   }
   return veDecide(reads, said);
 }
-if (typeof module !== 'undefined') module.exports = {veRead, veDecide, veTimes, veMasks, veLearn, veLabel, veErode, veBalls, VE_MEM, VE_MIN_WIN};
+if (typeof module !== 'undefined') module.exports = {setLight: l => { VE_LIGHT = l }, setWall: s => { VE_WALL = s }, veLift, veRead, veDecide, veTimes, veMasks, veLearn, veLabel, veErode, veBalls, VE_MEM, VE_MIN_WIN};
 
 // video_seat_call.js -- where the tama sits on the ken as it stays after a landing: in a cup, on a cup's edge, or on the spike.
 // The camera's frame shows the tama against the ken; Ishi's replay says how the ken was tilted. Neither settles every case
@@ -1473,7 +1548,7 @@ async function vsGrab(v, t, W, H) {
   if (vsCv.width !== W || vsCv.height !== H || !vsG) { vsCv.width = W; vsCv.height = H; vsG = vsCv.getContext('2d', {willReadFrequently: true}) }
   if (!(await veSeek(v, t))) return null;
   vsG.drawImage(v, 0, 0, W, H);
-  return vsG.getImageData(0, 0, W, H).data;
+  const d = vsG.getImageData(0, 0, W, H).data; return typeof veLift === 'function' ? veLift(d) : d;
 }
 // the ken's axes at replay time tms (ms from its start): {X, Z} (x100, as sent), or null past its ends
 function vsAxesAt(rp, tms) {
@@ -1612,25 +1687,175 @@ const VT_SIZES = [0.82, 1, 1.18, 1.35];                           // find(): of 
 const VT_SIZES_NEAR = [0.8, 1, 1.2, 1.35];                        // and of 1.5 r0, for a tama held up to the camera
 const VT_R_LO = 0.02, VT_R_HI = 0.07, VT_R_STEP = 1.08;           // the radii tried by learn(), of the short side
 const VT_CAP_SAT = 0.03, VT_CAP_MX = 25;                          // over the tama's learned median share; its 90th brightness
+const VB_RG = 1.06, VB_BG = 0.96;                                 // the tama's red and blue over its green, in the light the rules were made in
+// which way to trust, from 21 clips under 17 lights and walls. The grey rule takes 4 to 11% of the picture for grey in the room it was
+// made in, 32% or more with a white or grey wall or in a cool light, 4% or less in a warm, pink or green one. Where it's 3 to 20% (VB_USUAL)
+// its score of 0.7 is enough, below that 0.85, above it never. Else the learned colour, with this much for it (VB_MIN) and this far ahead
+// of any other (VB_LEAD): 118 of 119 right.
+const VB_GREY = 0.85, VB_GREY_LO = 0.7, VB_USUAL = [0.03, 0.2], VB_MIN = 1.3, VB_LEAD = 1.2, VB_AGREE = 0.67, VB_FLOOR = 0.25;   // VB_FLOOR: a find less like the tama than this isn't one
 
-// the wall's share of colour (its spread over its brightest), at the frame's right edge: the grey to stay under
+// the wall's share of colour (its spread over its brightest), at the frame's edges: the grey to stay under
 function vtSat(px, W, H) {
-  const v = [];
-  for (let y = Math.round(0.08 * H); y < 0.5 * H; y += 2)
-    for (let x = Math.round(0.86 * W); x < 0.97 * W; x += 2) {
-      const j = (y * W + x) * 4, r = px[j], g = px[j + 1], b = px[j + 2];
-      const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-      if (mx > 100) v.push((mx - mn) / mx);
+  // Dec 23: at the left edge too, and the more coloured of the two counts. Filmed the other way round, the right edge was the white
+  // door, and the tama fell outside the grey: 14 of 129 filmed tries, mirrored, were read wrong.
+  const side = (x0, x1) => {
+    const v = [];
+    for (let y = Math.round(0.08 * H); y < 0.5 * H; y += 2)
+      for (let x = Math.round(x0 * W); x < x1 * W; x += 2) {
+        const j = (y * W + x) * 4, r = px[j], g = px[j + 1], b = px[j + 2];
+        const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+        if (mx > 100) v.push((mx - mn) / mx);
+      }
+    if (v.length < 20) return 0;
+    v.sort((p, q) => p - q);
+    return v[v.length >> 1];
+  };
+  const a = side(0.86, 0.97), b = side(0.03, 0.14), s = typeof VE_WALL !== 'undefined' && VE_WALL && a && b ? Math.min(a, b) : Math.max(a, b);
+  return s ? Math.min(VT_SAT_HI, Math.max(VT_SAT_LO, s - VT_SAT_GAP)) : VT_SAT_LO;
+}
+
+// ================================================================ the tama in any light, against any wall (Dec 23)
+// The grey rule above was made in one room: a beige wall in warm light. In warmer or cooler light the tama isn't that grey any more,
+// and a white wall is. So the tama's colour is learned from what a ball is, not from a rule about grey:
+//  - its shape: from its middle, the edge is at one distance in nearly every direction, and its colour is even (vbBalls);
+//  - gravity: three frames 0.1 s apart in mid-flight bend downward by 9.81 m/s2, seen at the scale its own size gives (vbFalls);
+//  - it's one thing: the same colour and size from flight to flight and at rest (vbLearn).
+// Where the old way already explains the clip, nothing changes. Else the frames are brought to the light the rules were made in
+// (F.light, video_end.js's VE_LIGHT), and find() looks for balls of the learned colour and size.
+function vbSums(px, W, H) {
+  const W1 = W + 1, n = W1 * (H + 1), R = new Int32Array(n), G = new Int32Array(n), B = new Int32Array(n);
+  for (let y = 0, j = 0; y < H; y++) { let r = 0, g = 0, b = 0, k = (y + 1) * W1 + 1, p = y * W1 + 1;
+    for (let x = 0; x < W; x++, j += 4, k++, p++) { r += px[j]; g += px[j + 1]; b += px[j + 2]; R[k] = R[p] + r; G[k] = G[p] + g; B[k] = B[p] + b } }
+  return {W, H, W1, R, G, B};
+}
+const bx = [0, 0, 0];
+function vbBox(I, x, y, h) {                                       // the mean colour of the square of half-side h round (x, y), into bx
+  let x0 = x - h, y0 = y - h, x1 = x + h + 1, y1 = y + h + 1; if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x1 > I.W) x1 = I.W; if (y1 > I.H) y1 = I.H;
+  const n = (x1 - x0) * (y1 - y0); if (n <= 0) return false; const a = y1 * I.W1, b = y0 * I.W1;
+  bx[0] = (I.R[a + x1] - I.R[b + x1] - I.R[a + x0] + I.R[b + x0]) / n; bx[1] = (I.G[a + x1] - I.G[b + x1] - I.G[a + x0] + I.G[b + x0]) / n; bx[2] = (I.B[a + x1] - I.B[b + x1] - I.B[a + x0] + I.B[b + x0]) / n; return true;
+}
+// spots at radius r: plain inside (its four quarters like its middle), different outside in six of eight directions or more.
+// The boxes' corners are steps in the running sums, worked out once per radius.
+function vbSpots(I, r, X0, X1, Y0, Y1, nmax, gate) {
+  const W1 = I.W1, R = I.R, G = I.G, B = I.B, a = Math.max(1, Math.round(0.3 * r)), h = Math.max(1, Math.round(0.24 * r)), q = Math.round(0.38 * r), o = 1.42 * r, od = Math.round(0.7071 * o), oo = Math.round(o);
+  const st = Math.max(1, Math.round(r / 4)), m = oo + h + 1, na = (2 * a + 1) * (2 * a + 1), nh = (2 * h + 1) * (2 * h + 1), k = na / nh, lx = Math.max(X0, m), hx = Math.min(X1, I.W - m - 1), ly = Math.max(Y0, m), hy = Math.min(Y1, I.H - m - 1);
+  const A = (dx, dy, s) => [(dy + s + 1) * W1 + dx + s + 1, (dy - s) * W1 + dx + s + 1, (dy + s + 1) * W1 + dx - s, (dy - s) * W1 + dx - s];
+  const C = Int32Array.from(A(0, 0, a)), Q = Int32Array.from([[-q, -q], [q, -q], [-q, q], [q, q]].flatMap(([x, y]) => A(x, y, a))), O = Int32Array.from([[oo, 0], [-oo, 0], [0, oo], [0, -oo], [od, od], [-od, od], [od, -od], [-od, -od]].flatMap(([x, y]) => A(x, y, h)));
+  const got = [], a0g = gate ? Math.exp(gate.a - gate.d) : 0, a1g = gate ? Math.exp(gate.a + gate.d) : 0, b0g = gate ? Math.exp(gate.b - gate.d) : 0, b1g = gate ? Math.exp(gate.b + gate.d) : 0;
+  for (let y = ly; y <= hy; y += st) for (let x = lx, p = y * W1 + lx; x <= hx; x += st, p += st) {
+    const a0 = p + C[0], a1 = p + C[1], a2 = p + C[2], a3 = p + C[3], r0 = R[a0] - R[a1] - R[a2] + R[a3], g0 = G[a0] - G[a1] - G[a2] + G[a3], b0 = B[a0] - B[a1] - B[a2] + B[a3], v = r0 > g0 ? (r0 > b0 ? r0 : b0) : (g0 > b0 ? g0 : b0);
+    if (v < 38 * na || v > 246 * na) continue;
+    if (gate && (v < gate.lo * na || v > gate.hi * na || r0 < a0g * g0 || r0 > a1g * g0 || b0 < b0g * g0 || b0 > b1g * g0)) continue;
+    const v3 = 3 * v, lim = 0.26 * v3; let un = 0, j = 0;
+    for (; j < 16; j += 4) { const p0 = p + Q[j], p1 = p + Q[j + 1], p2 = p + Q[j + 2], p3 = p + Q[j + 3], d = Math.abs(R[p0] - R[p1] - R[p2] + R[p3] - r0) + Math.abs(G[p0] - G[p1] - G[p2] + G[p3] - g0) + Math.abs(B[p0] - B[p1] - B[p2] + B[p3] - b0); if (d > un) { un = d; if (d > lim) break } }
+    if (j < 16) continue;
+    // the third smallest of the eight differences
+    const need = 0.02 * v3 + 0.7 * un; let s0 = 1e12, s1 = 1e12, s2 = 1e12, low = 0;
+    for (j = 0; j < 32; j += 4) { const p0 = p + O[j], p1 = p + O[j + 1], p2 = p + O[j + 2], p3 = p + O[j + 3], d = Math.abs(k * (R[p0] - R[p1] - R[p2] + R[p3]) - r0) + Math.abs(k * (G[p0] - G[p1] - G[p2] + G[p3]) - g0) + Math.abs(k * (B[p0] - B[p1] - B[p2] + B[p3]) - b0);
+      if (d <= need && ++low > 2) break; if (d < s0) { s2 = s1; s1 = s0; s0 = d } else if (d < s1) { s2 = s1; s1 = d } else if (d < s2) s2 = d }
+    if (low > 2) continue;
+    got.push({x, y, sc: Math.min(0.5, s2 / v3) - 0.5 * un / v3});
+  }
+  got.sort((p, q) => q.sc - p.sc); const out = [], d2 = r * r;
+  for (let i = 0; i < got.length && out.length < nmax; i++) { const c = got[i]; let ok = true; for (let j = 0; j < out.length; j++) { const e = out[j]; if ((e.x - c.x) * (e.x - c.x) + (e.y - c.y) * (e.y - c.y) < d2) { ok = false; break } } if (ok) out.push(c) }
+  return out;
+}
+const NR = 24, COS = Array.from({length: NR}, (_, i) => Math.cos(2 * Math.PI * i / NR)), SIN = Array.from({length: NR}, (_, i) => Math.sin(2 * Math.PI * i / NR));
+// a ball at (x, y), about r: its edge by rays. {x, y, r, n: directions of 24 with an edge at the ball's distance, c: their middle contrast,
+// u: how uneven inside, col: its colour, below: share of its lower side with something dark right under it}
+function vbRays(I, x, y, r, T, quick) {
+  const D = new Float64Array(NR), C = new Float64Array(NR), S = quick ? 2 : 1, IT = quick ? 1 : 2; let R = r;
+  for (let it = 0; it < IT; it++) {
+    const h = Math.max(1, Math.round(0.07 * R)), dl = 0.14 * R, st = Math.max(0.8, (quick ? 0.1 : 0.07) * R); let sx = 0, sy = 0, m = 0; const L = [];
+    for (let i = 0; i < NR; i += S) {
+      let bd = 0, bc = -1;
+      for (let p = 0.62 * R; p <= 1.42 * R; p += st) {
+        if (!vbBox(I, Math.round(x + (p - dl) * COS[i]), Math.round(y + (p - dl) * SIN[i]), h)) break; const a = bx[0], g = bx[1], b = bx[2];
+        if (!vbBox(I, Math.round(x + (p + dl) * COS[i]), Math.round(y + (p + dl) * SIN[i]), h)) break;
+        const v = Math.max(a, g, b, 30), c = (Math.abs(bx[0] - a) + Math.abs(bx[1] - g) + Math.abs(bx[2] - b)) / (3 * v); if (c > bc) { bc = c; bd = p }
+      }
+      D[i] = bd; C[i] = bc; if (bc >= T) L.push(bd);
     }
-  if (v.length < 20) return VT_SAT_LO;
-  v.sort((p, q) => p - q);
-  return Math.min(VT_SAT_HI, Math.max(VT_SAT_LO, v[v.length >> 1] - VT_SAT_GAP));
+    if (L.length < 8 / S) return null;
+    L.sort((p, q) => p - q); const M = L[L.length >> 1];
+    for (let i = 0; i < NR; i += S) if (C[i] >= T && Math.abs(D[i] - M) <= 0.3 * M) { sx += D[i] * COS[i]; sy += D[i] * SIN[i]; m++ }
+    if ((quick || it < IT - 1) && m >= 8 / S) { let cc = 0, ss = 0, cs = 0; for (let i = 0; i < NR; i += S) if (C[i] >= T && Math.abs(D[i] - M) <= 0.3 * M) { cc += COS[i] * COS[i]; ss += SIN[i] * SIN[i]; cs += COS[i] * SIN[i] }
+      // the centre that makes the distances alike: least squares on D = M + dx cos + dy sin
+      let bxx = 0, byy = 0; for (let i = 0; i < NR; i += S) if (C[i] >= T && Math.abs(D[i] - M) <= 0.3 * M) { bxx += (D[i] - M) * COS[i]; byy += (D[i] - M) * SIN[i] }
+      const det = cc * ss - cs * cs; if (det > 1) { const dx = (bxx * ss - byy * cs) / det, dy = (byy * cc - bxx * cs) / det, k = Math.min(1, 0.4 * M / Math.max(1e-6, Math.hypot(dx, dy))); x += k * dx; y += k * dy } }
+    R = M;
+  }
+  if (quick) { let n = 0; for (let i = 0; i < NR; i += S) if (C[i] >= T && Math.abs(D[i] - R) <= 0.2 * R) n++; return {x, y, r: R, n: n * S} }
+  let n = 0; const K = []; for (let i = 0; i < NR; i++) if (C[i] >= T && Math.abs(D[i] - R) <= 0.14 * R) { n++; K.push(C[i]) }
+  K.sort((p, q) => p - q);
+  // its colour and how even it is: nine squares within 0.6 r
+  const h = Math.max(1, Math.round(0.16 * R)); let cr = 0, cg = 0, cb = 0; const V = [];
+  for (const [dx, dy] of [[0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5], [0.36, 0.36], [-0.36, 0.36], [0.36, -0.36], [-0.36, -0.36]]) { vbBox(I, Math.round(x + dx * R), Math.round(y + dy * R), h); cr += bx[0] / 9; cg += bx[1] / 9; cb += bx[2] / 9; V.push([bx[0], bx[1], bx[2]]) }
+  const v = Math.max(cr, cg, cb, 1); let u = 0, uc = 0; for (const q of V) { const s = (q[0] + q[1] + q[2]) / Math.max(1, cr + cg + cb); u += Math.abs(s - 1) / 9; uc += (Math.abs(q[0] / s - cr) + Math.abs(q[1] / s - cg) + Math.abs(q[2] / s - cb)) / (27 * v) }
+  // something dark (under 45% of its own brightness) right under its foot
+  let b = 0, bn = 0; for (let k = -2; k <= 2; k++) { bn++; for (let p = 0.8; p <= 1.6; p += 0.12) { vbBox(I, Math.round(x + 0.22 * k * R), Math.round(y + p * R), Math.max(1, Math.round(0.08 * R))); if (Math.max(bx[0], bx[1], bx[2]) < Math.min(85, 0.55 * v)) { b++; break } } }
+  return {x, y, r: R, n, c: K.length ? K[K.length >> 1] : 0, u, uc, col: [cr, cg, cb], v, below: b / bn};
+}
+// the picture at half size, for the first look
+function vbHalf(px, W, H) {
+  const w = W >> 1, h = H >> 1, o = new Uint8ClampedArray(w * h * 4), W4 = W * 4;
+  for (let y = 0, k = 0; y < h; y++) for (let x = 0, j = 2 * y * W4; x < w; x++, j += 8, k += 4) for (let c = 0; c < 3; c++) o[k + c] = (px[j + c] + px[j + 4 + c] + px[j + W4 + c] + px[j + W4 + 4 + c] + 2) >> 2;
+  return o;
+}
+// how much of the picture has each colour: bins of its two ratios (0.045 in log) and its brightness (0.22), counted on every 5th pixel
+// each way. rare(col): the share within a bin of it
+function vbRare(px, W, H) {
+  const m = new Map(); let n = 0; const key = (a, b, c) => (a + 60) * 40000 + (b + 60) * 200 + c, q = (r, g, b) => { const G = Math.max(g, 1); return [Math.round(Math.log(Math.max(r, 1) / G) / 0.045), Math.round(Math.log(Math.max(b, 1) / G) / 0.045), Math.round(Math.log(Math.max(r, G, b)) / 0.22)] };
+  for (let y = 2; y < H; y += 5) for (let x = 2; x < W; x += 5) { const j = (y * W + x) * 4; if (Math.max(px[j], px[j + 1], px[j + 2]) < 28) { n++; continue } const [a, b, c] = q(px[j], px[j + 1], px[j + 2]), k = key(a, b, c); m.set(k, (m.get(k) || 0) + 1); n++ }
+  return col => { const [a, b, c] = q(col[0], col[1], col[2]); let t = 0; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) t += m.get(key(a + i, b + j, c + k)) || 0; return t / n };
+}
+// a frame's balls, best first: spots on the half-size picture, a quick look by 12 rays, then 24 on the best
+function vbBalls(px, W, H, opt) {
+  const o = Object.assign({lo: 0.02, hi: 0.075, step: 1.2, side: 0.04, end: 0.02, per: 55, T: 0.07, look: 170, qn: 7}, opt || {}), w = W >> 1, h = H >> 1, I2 = vbSums(vbHalf(px, W, H), w, h), I = vbSums(px, W, H), s = Math.min(W, H), Q = [], all = [];
+  const X0 = Math.ceil(o.side * w), X1 = Math.floor((1 - o.side) * w), Y0 = Math.ceil(o.end * h), Y1 = Math.floor((1 - o.end) * h);
+  for (let r = o.lo * s; r <= o.hi * s * 1.001; r *= o.step) for (const p of vbSpots(I2, r / 2, X0, X1, Y0, Y1, o.per)) { const b = vbRays(I, 2 * p.x + 0.5, 2 * p.y + 0.5, r, o.T, true); if (b && b.n >= o.qn) { b.q = b.n / 24 + p.sc; Q.push(b) } }
+  Q.sort((p, q) => q.q - p.q); const K = []; for (const b of Q) if (K.every(q => Math.hypot(q.x - b.x, q.y - b.y) > 0.3 * Math.min(q.r, b.r) || Math.abs(Math.log(q.r / b.r)) > 0.25)) { K.push(b); if (K.length >= o.look) break }
+  for (const p of K) { const b = vbRays(I, p.x, p.y, p.r, o.T); if (!b || b.r < 0.8 * o.lo * s || b.r > 1.3 * o.hi * s || b.n < 11) continue; b.s = b.n / NR * Math.min(1, 0.5 + 2 * b.c) * Math.max(0.2, 1 - 1.6 * b.u) * Math.max(0.2, 1 - 5 * b.uc); all.push(b) }
+  all.sort((p, q) => q.s - p.s); const out = []; for (const b of all) if (out.every(q => Math.hypot(q.x - b.x, q.y - b.y) > 0.6 * Math.min(q.r, b.r))) { out.push(b); if (out.length >= (o.n || 14)) break }
+  if (out.length) { const rare = vbRare(px, W, H); for (const b of out) b.rare = rare(b.col) }
+  return out;
+}
+
+// how like a tama a ball is, 0 to 1: weights fitted on 122,000 balls from 21 clips under 12 lights and walls (clips left out in turn:
+// 96 in 100 told right). n: directions with an edge at one distance; uc, u: how uneven its colour and its brightness are
+function vbGain(p, g) { for (let i = 0; i < p.length; i += 4) { p[i] *= g[0]; p[i + 1] *= g[1]; p[i + 2] *= g[2] } }
+const vbLike = b => 1 / (1 + Math.exp(-(15.687 * b.n / 24 - 2.314 * Math.log(Math.max(b.uc, 0.0015)) + 3.839 * b.u + 0.629 * Math.log(Math.max(b.c, 0.05)) + 0.415 * Math.log(Math.max(b.rare, 0.001)) - 1.671 * Math.max(0, Math.log(Math.max(b.rare, 0.001) / 0.12)) + 1.437 * b.below - 22.003)));
+const vbLg = c => [Math.log(Math.max(c[0], 1) / Math.max(c[1], 1)), Math.log(Math.max(c[2], 1) / Math.max(c[1], 1)), Math.log(Math.max(c[0], c[1], c[2], 1))];
+// three frames of a flight, dt apart: balls of one colour and size whose places bend as gravity bends them, best first
+function vbFalls(A, B, C, dt) {
+  const out = [], like = (p, q) => { const a = Math.max(Math.abs(p.g[0] - q.g[0]), Math.abs(p.g[1] - q.g[1])), v = Math.abs(p.g[2] - q.g[2]), z = Math.abs(Math.log(p.r / q.r)); return a > 0.08 || v > 0.4 || z > 0.4 ? 0 : (1 - 0.5 * a / 0.08) * (1 - v) * (1 - z) };
+  for (const b of B) for (const a of A) { const la = like(b, a); if (!la) continue; for (const c of C) { const lc = like(b, c); if (!lc) continue;
+    const r = Math.cbrt(a.r * b.r * c.r), want = 9810 / 31 * r * dt * dt, k = (a.y - 2 * b.y + c.y) / want, bend = a.x - 2 * b.x + c.x; if (k < 0.45 || k > 1.7 || Math.abs(bend) > 0.45 * want + 0.3 * r) continue;
+    out.push({q: Math.exp(-Math.pow(Math.log(k) / 0.35, 2) / 2 - Math.pow(bend / (0.25 * want + 0.2 * r), 2) / 2) * la * lc * Math.cbrt(a.s * b.s * c.s), r, B: [a, b, c], g: [0, 1, 2].map(i => (a.g[i] + b.g[i] + c.g[i]) / 3)}) } }
+  return out.sort((x, y) => y.q - x.q).slice(0, 12);
+}
+// the clip's tama from its flights ([{B: [balls x 3], dt}]) and its slow frames ([balls]): the colour and size that most of them share.
+// {t: how much speaks for it, next: for the best other colour or size, g: its colour (vbLg), r, balls: [[frame, ball]] at rest, score(g, r)}
+function vbLearn(fly, slow) {
+  const C = 0.07, V = 0.3, Z = 0.4, prep = L => { for (const b of L) { b.s = vbLike(b); b.g = vbLg(b.col) } }; for (const t of fly) t.B.forEach(prep); slow.forEach(prep);
+  const FL = fly.map(t => vbFalls(t.B[0], t.B[1], t.B[2], t.dt));
+  // a ball in one place in half the slow frames or so belongs to the room
+  slow.forEach((F, i) => { for (const b of F) { let k = 0; slow.forEach((G, j) => { if (j !== i && G.some(q => Math.hypot(q.x - b.x, q.y - b.y) < 0.35 * b.r)) k++ }); b.still = slow.length > 2 && k >= Math.max(2, 0.4 * (slow.length - 1)) } });
+  const like = (h, g, r) => { const a = Math.max(Math.abs(h.g[0] - g[0]), Math.abs(h.g[1] - g[1])), v = Math.abs(h.g[2] - g[2]), z = Math.abs(Math.log(h.r / r)); return a > C || v > V || z > Z ? 0 : (1 - 0.5 * a / C) * (1 - 0.35 * v / V) * (1 - 0.35 * z / Z) };
+  const total = (g, r) => { let t = 0; const F = [], S = [];
+    FL.forEach((L, j) => { let m = null, ms = 0; for (const h of L) { const s = h.q * like(h, g, r); if (s > ms) { ms = s; m = h } } if (m) { t += ms; F.push([j, m]) } });
+    slow.forEach((L, j) => { let m = null, ms = 0; for (const h of L) { if (h.still) continue; const s = h.s * like(h, g, r); if (s > ms) { ms = s; m = h } } if (m) { t += 0.6 * ms; S.push([j, m]) } });
+    return {t, F, S, g, r} };
+  const T = []; FL.forEach(L => L.slice(0, 6).forEach(f => T.push(total(f.g, f.r)))); slow.forEach(L => L.slice(0, 8).forEach(b => { if (!b.still) T.push(total(b.g, b.r)) })); if (!T.length) return null;
+  T.sort((a, b) => b.t - a.t); const B = T[0], X = T.find(x => Math.max(Math.abs(x.g[0] - B.g[0]), Math.abs(x.g[1] - B.g[1])) > 1.5 * C || Math.abs(x.g[2] - B.g[2]) > 1.5 * V || Math.abs(Math.log(x.r / B.r)) > 1.5 * Z);
+  const Q = B.F.flatMap(([, f]) => f.B).concat(B.S.map(k => k[1])), md = a => a.sort((x, y) => x - y)[a.length >> 1];
+  return {t: B.t, next: X ? X.t : 0, g: [0, 1, 2].map(k => md(Q.map(q => q.g[k]))), r: md(Q.map(q => q.r)), balls: B.S, flights: B.F.length, score: (g, r) => total(g, r).t};
 }
 
 function vtFinder(W, H) {
   const W1 = W + 1, grey = new Uint8Array(W * H), I = new Int32Array(W1 * (H + 1)), secN = new Int32Array(8), secG = new Int32Array(8);
   const X0 = Math.ceil(VT_SIDE * W), X1 = Math.floor((1 - VT_SIDE) * W), Y0 = Math.ceil(VT_END * H), Y1 = Math.floor((1 - VT_END) * H);
-  const F = {W, H, r0: 0, still: [], sat: 0, learn, find, mask, spots};
+  const F = {W, H, r0: 0, still: [], sat: 0, learn, learnLight, falls, find, mask, spots, light: null, sure: true, want: false, more: false, usual: true};   // usual: a room and light the grey rule was made for
 
   // the grey mask, and its running sum: I[y][x] = grey pixels above and left of (x, y)
   function mask(px) {
@@ -1754,6 +1979,9 @@ function vtFinder(W, H) {
   // when a catch is held up to it (IMG_7981: r0 12 px at 360, about 25 on the spike held up; chat, SETUP 10:05 PM)
   function find(px, t) {
     if (!F.r0) return [];
+    return F.light && !F.light.grey ? findBall(px) : findGrey(px);
+  }
+  function findGrey(px) {
     mask(px);
     const all = cands(0.85 * F.r0, F.still, VT_N, VT_SIZES).concat(cands(1.5 * F.r0, F.still, VT_N, VT_SIZES_NEAR));
     all.sort((p, q) => q.s - p.s);
@@ -1774,7 +2002,7 @@ function vtFinder(W, H) {
     });
     return still;
   }
-  function learn(frames) {
+  function learnGrey(frames) {
     const S = Math.min(W, H), rs = [];
     for (let r = VT_R_LO * S; r <= VT_R_HI * S; r *= VT_R_STEP) rs.push(r);
     const sets = rs.map(() => []);
@@ -1802,11 +2030,11 @@ function vtFinder(W, H) {
     // to 0.13), so it's learned, not fixed. The median, not the 90th (Dec 22 night): the 90th moved with the frames it
     // learned from (the page's learn frames against the test's: up to 0.023), and on IMG_7978 the page's 0.154 let in
     // a patch of wall at 0.136 to 0.149 that the trail then followed after a bounce-out. The median moves about 0.005.
-    F.capSat = 0; F.capMx = 0;
+    F.capSat = 0; F.capMx = 0; F.own = null;
     if (k >= 0) {
       const r = rs[k], best = sets[k].map((S, i) => ({i, c: S.find(c => !near(c, F.still, 0.5 * r))})).filter(o => o.c && o.c.s >= 0.6)
         .sort((p, q) => q.c.s - p.c.s).slice(0, Math.max(1, Math.ceil(frames.length / 3)));
-      const sv = [], mv = [];
+      const sv = [], mv = [], cs = [0, 0, 0]; let cn = 0;
       for (const {i, c} of best) {
         const px = frames[i], sat = vtSat(px, W, H), q = 0.8 * c.r;
         for (let y = Math.max(0, Math.floor(c.y - q)); y <= Math.min(H - 1, Math.ceil(c.y + q)); y++)
@@ -1814,9 +2042,10 @@ function vtFinder(W, H) {
             if ((x - c.x) * (x - c.x) + (y - c.y) * (y - c.y) > q * q) continue;
             const j = (y * W + x) * 4, rr = px[j], g = px[j + 1], b = px[j + 2];
             const mx = Math.max(rr, g, b), mn = Math.min(rr, g, b);
-            if (mx >= VT_GREY_LO && mx <= VT_GREY_HI && mx - mn <= sat * mx) { sv.push((mx - mn) / mx); mv.push(mx) }
+            if (mx >= VT_GREY_LO && mx <= VT_GREY_HI && mx - mn <= sat * mx) { sv.push((mx - mn) / mx); mv.push(mx); cs[0] += rr; cs[1] += g; cs[2] += b; cn++ }
           }
       }
+      if (cn >= 50) F.own = {g: vbLg(cs.map(v => v / cn)), r: F.r0};
       if (sv.length >= 50) {
         sv.sort((p, q) => p - q); mv.sort((p, q) => p - q);
         F.capSat = Math.max(0.06, sv[Math.floor(0.5 * sv.length)] + VT_CAP_SAT);
@@ -1825,9 +2054,83 @@ function vtFinder(W, H) {
     }
     return F.r0;
   }
+  // the share of the learned tama's places at rest where the grey rule finds it too
+  function agrees(L, frames) {
+    let n = 0; for (const [j, b] of L.balls) { mask(frames[j]); const c = findGrey(frames[j])[0]; if (c && Math.hypot(c.x - b.x, c.y - b.y) < 0.8 * b.r) n++ }
+    return L.balls.length ? n / L.balls.length : 0;
+  }
+  // frames: as at the top. Then, if F.want, the grey rule isn't sure of itself: learnLight with the frames of some
+  // flights, fly: [{px: [three frames], dt: s between them}]
+  // the share of the picture the plain grey rule takes for grey, before what it learned of the tama: the middle of the frames'
+  function share(frames) {
+    const cs = F.capSat, cm = F.capMx; F.capSat = F.capMx = 0;
+    const q = frames.map(p => { mask(p); return I[H * W1 + W] / ((X1 - X0) * (Y1 - Y0)) }).sort((a, b) => a - b); F.capSat = cs; F.capMx = cm; return q.length ? q[q.length >> 1] : 0;
+  }
+  function learn(frames) {
+    F.light = null; F.L = null; learnGrey(frames);
+    const g = F.share = share(frames); F.usual = g >= VB_USUAL[0] && g <= VB_USUAL[1];
+    // its score means something only where grey is rare: against a white wall it scored 0.9 and followed the wall
+    F.want = !(F.usual && F.score >= VB_GREY_LO || g <= VB_USUAL[1] && F.score >= VB_GREY); F.sure = !F.want; return F.r0;
+  }
+  // how well find(), as it's set now, sees the tama fall, 0 to 1. fly: [{px: [five frames of a flight, lifted], t: their times}]. In each
+  // flight, the parabola through three of its spots that bends as gravity bends a ball of about the tama's size, and how many of the five
+  // frames have a spot on it. A wall it follows, a collar or a picture frame doesn't fall. Filmed clips: 0.4 to 1.0 where the grey rule
+  // sees the tama, 0.2 or less in the lights and in front of the walls where it doesn't.
+  function falls(fly) {
+    const e = 9810 / 31 * (F.r0 || 10) / 0.87, tol = 0.45 * (F.r0 || 10); let S = 0;
+    for (const f of fly) {
+      const C = f.px.map(p => find(p).filter(c => c.s >= 0.45).slice(0, 4)), t = f.t, N = t.length; let best = 0, bv = 0;
+      for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) for (let l = j + 1; l < N; l++) {
+        if (t[l] - t[i] < 0.11) continue;
+        const d1 = t[j] - t[i], d2 = t[l] - t[j]; if (d1 <= 0 || d2 <= 0) continue;
+        for (const a of C[i]) for (const b of C[j]) for (const c of C[l]) {
+          const g = 2 * ((c.y - b.y) / d2 - (b.y - a.y) / d1) / (d1 + d2), h = 2 * ((c.x - b.x) / d2 - (b.x - a.x) / d1) / (d1 + d2), k = g / e;
+          if (k < 0.55 || k > 1.6 || Math.abs(h) > 0.3 * g) continue;
+          const vy = (b.y - a.y) / d1 + g / 2 * d1, vx = (b.x - a.x) / d1; let n = 3, s = a.s + b.s + c.s;
+          for (let m = 0; m < N; m++) {
+            if (m === i || m === j || m === l) continue;
+            const u = t[m] - t[j], x = b.x + vx * u, y = b.y + vy * u + g / 2 * u * u; let q = 0;
+            for (const p of C[m]) if (Math.hypot(p.x - x, p.y - y) < tol && p.s > q) q = p.s;
+            if (q) { n++; s += q }
+          }
+          const v = n + 0.5 * s / n - 0.4 * Math.abs(Math.log(k)); if (v > bv) { bv = v; best = (n - 2) / 3 * Math.min(1, s / n / 0.7) }
+        }
+      }
+      S += best;
+    }
+    return fly.length ? S / fly.length : 0;
+  }
+  // raw: the learning frames as they are; fly: a few flights' frames as they are; frames: the learning frames as learn() had them
+  function learnLight(raw, fly, frames) {
+    F.want = false;
+    const balls = p => vbBalls(p, W, H, {n: 24}), L = F.L = vbLearn(fly.map(t => ({dt: t.dt, B: t.px.map(balls)})), raw.map(balls)), known = !!L && L.t >= VB_MIN && L.t >= VB_LEAD * L.next, ok = known && L.balls.length ? agrees(L, frames) : 0;
+    if (!known) { F.sure = false; F.more = true; F.light = null; return F.r0 }     // F.more: more flights might settle it
+    F.more = false;
+    if (ok >= VB_AGREE && F.share <= VB_USUAL[1]) { F.sure = true; return F.r0 }
+    // the light: the gains that give the tama the colour it had where the rules were made; its brightness only if it's far off
+    const rg = Math.exp(L.g[0]), bg = Math.exp(L.g[1]), v = Math.exp(L.g[2]), g = v / Math.max(rg, 1, bg), k = v >= 95 && v <= 175 ? 1 : 121 / g, G = [k * VB_RG / rg, k, k * VB_BG / bg];
+    const old = {r0: F.r0, still: F.still, capSat: F.capSat, capMx: F.capMx, score: F.score}; for (const p of raw) vbGain(p, G);
+    // in that light the grey rule may do again, if grey is rare again (a coloured light on a coloured wall)
+    learnGrey(raw); const ag = agrees(L, raw), g2 = share(raw), again = g2 <= VB_USUAL[1] && (F.score >= VB_GREY && ag >= 0.5 || F.score >= 0.8 && ag >= VB_AGREE);
+    F.light = {g: G, grey: again, lo: Math.max(30, 0.5 * v * k), hi: Math.min(236, 1.45 * v * k), v: v * k}; F.sure = true; F.usual = again && g2 >= VB_USUAL[0];
+    if (!again) { F.r0 = L.r; F.still = []; F.capSat = 0; F.capMx = 0; F.score = old.score }
+    return F.r0;
+  }
+  // find() in the learned light: balls of the tama's colour and about its size. px has the gains on it already (veLift)
+  function findBall(px) {
+    const w = W >> 1, h = H >> 1, I2 = vbSums(vbHalf(px, W, H), w, h), I = vbSums(px, W, H), l = F.light, Q = [], X0 = Math.ceil(VT_SIDE * w), X1 = Math.floor((1 - VT_SIDE) * w), Y0 = Math.ceil(VT_END * h), Y1 = Math.floor((1 - VT_END) * h), gate = {lo: l.lo, hi: l.hi, a: Math.log(VB_RG), b: Math.log(VB_BG), d: 0.1};
+    for (const k of [0.62, 0.78, 0.97, 1.2, 1.5, 1.85]) { const r = k * F.r0; for (const p of vbSpots(I2, r / 2, X0, X1, Y0, Y1, 14, gate)) { const b = vbRays(I, 2 * p.x + 0.5, 2 * p.y + 0.5, r, 0.06, true); if (b && b.n >= 7) { b.q = b.n / 24 + p.sc; Q.push(b) } } }
+    Q.sort((p, q) => q.q - p.q); const out = [];
+    for (const p of Q.slice(0, 36)) { if (out.some(q => Math.hypot(q.x - p.x, q.y - p.y) < 0.25 * q.r && Math.abs(Math.log(q.R / p.r)) < 0.2)) continue; const b = vbRays(I, p.x, p.y, p.r, 0.06); if (!b || b.n < 9 || b.r < 0.45 * F.r0 || b.r > 2.2 * F.r0) continue;
+      b.rare = 0.03; const g = vbLg(b.col), a = Math.max(Math.abs(g[0] - gate.a), Math.abs(g[1] - gate.b)), v = Math.abs(g[2] - Math.log(l.v)), z = Math.abs(Math.log(b.r / F.r0)); if (a > 0.1 || v > 0.55) continue;
+      const s = vbLike(b) * (1 - 0.5 * a / 0.1) * (1 - 0.3 * v / 0.55) * (1 - 0.35 * Math.max(0, z - 0.15)); if (s < VB_FLOOR) continue; out.push({x: b.x, y: b.y, r: 0.87 * b.r, R: b.r, s: Math.min(1, 0.25 + 0.75 * s), d: b.n / 24, p: s}) }
+    out.sort((p, q) => q.s - p.s); const R = []; for (const c of out) if (!near(c, R, 0.8 * Math.min(c.r, F.r0))) { R.push(c); if (R.length >= VT_N) break }
+    for (const c of R) c.e = edge(px, c);
+    return R;
+  }
   return F;
 }
-if (typeof module !== 'undefined') module.exports = {vtFinder, vtSat, VT_N};
+if (typeof module !== 'undefined') module.exports = {vtFinder, vtSat, VT_N, vbBalls, vbLearn, vbFalls, vbLike};
 
 // video_trail.js -- the tama's path on the clip, as red dots that build up as it plays (page build 65; Dec 22,
 // "Use video to enhance tracking": the video and the sensors together, "the trail can't disagree"). Plain JS: in the
@@ -1857,6 +2160,8 @@ const VT_FLY_AROUND = 0.1;                        // every frame is read over th
 const VT_MIN_IN = 3;                              // a flight's parabola needs this many frames that agree with it
 const VT_ONE_SIDE = 0.3;                          // a trail carries on past its last find this long at most (s)
 const VT_EDGE = 0.024;                            // where the replay has no position, a candidate needs this much of an edge all round (c.e, video_find.js)
+const VT_FALLS = 0.4;                            // how well the grey rule has to see the tama fall to be used in a room it wasn't made for (vdLight)
+const VT_SEE = 0.6;                              // a clip the finder really sees the tama in: how well it knows what it follows (vtSees)
 const VT_LONG_GAP = 0.1;                          // a filled stretch longer than this is drawn as less sure (s)
 const VT_KNOT = 0.2;                              // the ken's own place in the picture: a knot every 0.2 s
 const VT_KEN_SMOOTH = 0.05;                       // how smooth that path is held (a weak hold: hands move fast)
@@ -2402,13 +2707,58 @@ let vtCv = null, vtG = null;
 async function vtGrab(v, t, W, H) {
   if (!(await veSeek(v, t))) return null;
   vtG.drawImage(v, 0, 0, W, H);
-  return vtG.getImageData(0, 0, W, H).data;
+  const d = vtG.getImageData(0, 0, W, H).data; return typeof veLift === 'function' ? veLift(d) : d;
 }
 // the page can follow the tama: the replays come from the page that hosts this, and video_end.js is here
 const vdTrailOk = () => typeof VDH !== 'undefined' && typeof VDH.replay === 'function' && typeof veSeek === 'function' && typeof veMasks === 'function';
 // every try in the clip with a replay and a knock: its frames read, then its trail (VD.trail: id -> {dots, t0, t1}).
 // The clip's own settings (the tama's size, the picture's down, gravity's strength as seen) come from all its tries
 // first. prog(i, n) for the words; returns how many tries have a trail, or -1 when VD.tok moved on.
+// the finder for this clip, learned once: the tama's size and, where the grey rule isn't sure of itself, the light and the wall, from
+// three frames of up to 5 flights (5 more if that doesn't settle it). It sets VE_LIGHT, so it runs before anything else reads the
+// clip's frames for the tama. Returns the finder (F.sure: whether it can be trusted to see the tama here), or null.
+async function vdLight(tok) {
+  const v = $('vd-clip'), vw = v.videoWidth, vh = v.videoHeight, clip = v.currentSrc || v.src; if (!vw || !vh || typeof vtFinder !== 'function' || !vdTrailOk()) return null;
+  if (VD.finder && VD.finder.clip === clip) return VD.finder.F;
+  const sc = Math.min(1, 360 / Math.min(vw, vh)), W = Math.round(vw * sc), H = Math.round(vh * sc); VE_LIGHT = null; VE_WALL = 0; VD.contest = null;
+  if (!vtCv) vtCv = document.createElement('canvas');
+  if (vtCv.width !== W || vtCv.height !== H || !vtG) { vtCv.width = W; vtCv.height = H; vtG = vtCv.getContext('2d', {willReadFrequently: true}) }
+  const F = vtFinder(W, H), raw = [], as = [], grab = async t => { if (!(await veSeek(v, t))) return null; vtG.drawImage(v, 0, 0, W, H); return vtG.getImageData(0, 0, W, H).data };
+  for (const t of vtLearnTimes(VD.plan.map(p => ({h: p.h, k: p.a.k})), VD.dur)) { const px = await grab(t); if (tok !== VD.tok) return null; if (px) { raw.push(px.slice()); as.push(veLift(px)) } }
+  try { F.learn(as) } catch (e) {}
+  if (F.want) {
+    // each flight's middle: five frames 0.05 s apart (0.033 in a short one) of the first five flights, three over the same time of the next
+    const L = VD.plan.filter(p => p.h != null && p.a.air >= 200 && p.h - p.a.air / 2000 - 0.1 > 0 && p.h < VD.dur), order = [], fly = [], five = [], fps = VD.fps || 30;
+    for (const n of [5, 12]) { const m = Math.min(n, L.length); for (let i = 0; i < m; i++) { const p = L[Math.round(i * (L.length - 1) / Math.max(1, m - 1))]; if (!order.includes(p)) order.push(p) } }
+    for (const [a, b] of [[0, 5], [5, 12]]) {
+      for (const p of order.slice(a, b)) {
+        const dt = p.a.air >= 260 ? 0.05 : 0.0333, m = p.h - p.a.air / 2000, px = [], t = [];
+        for (const k of a ? [-2, 0, 2] : [-2, -1, 0, 1, 2]) { const q = await grab(m + k * dt); if (tok !== VD.tok) return null; if (q) { px.push(q.slice()); t.push(Math.floor((m + k * dt) * fps + 1e-3) / fps) } }
+        if (px.length === (a ? 3 : 5)) { fly.push({dt: 2 * dt, px: a ? px : [px[0], px[2], px[4]]}); if (!a) five.push({px, t}) }
+      }
+      if (!fly.length) break;
+      try { F.learnLight(raw.map(p => p.slice()), fly, as) } catch (e) { F.light = null; F.more = false }
+      if (!F.more || order.length <= b) break;
+    }
+    VE_LIGHT = F.light;
+    // the contest: does the grey rule see the tama fall better than the learned colour does, with one edge's wall colour or the other's? Then
+    // it's the one to use, whatever the room's share of grey (IMG_8003, IMG_8008: a beige wall that passes for grey, the tama plain to see)
+    if (five.length && (F.light || !F.sure)) {
+      try {
+        const lifted = () => five.map(f => ({t: f.t, px: f.px.map(p => veLift(p.slice()))})), own = F.light ? F.falls(lifted()) : 0, G = [];
+        VE_LIGHT = null; const fl = lifted();
+        for (const w of [0, 1]) { VE_WALL = w; const g = vtFinder(W, H); g.learn(as); G.push({w, g, s: g.falls(fl)}) }
+        const best = G[1].s > G[0].s + 0.05 ? G[1] : G[0]; VD.contest = [G[0].s, G[1].s, own].map(x => +x.toFixed(2));
+        if (best.s >= VT_FALLS && best.s > own + 0.1) { VE_WALL = best.w; const g = best.g; g.sure = true; g.want = g.more = false; g.light = null; VD.finder = {clip, F: g}; return g }
+        // and where none of them sees it fall, none is to be believed: no trail, no word (IMG_8014: small, far, on a wall of its own colour, 0.31)
+        if (Math.max(best.s, own) < VT_FALLS) { F.sure = false; F.light = null }
+      } catch (e) {}
+      VE_WALL = 0; VE_LIGHT = F.light;
+    }
+  }
+  VD.finder = {clip, F};
+  return F;
+}
 async function vdTrailRun(tok, prog) {
   VD.trail = new Map();
   if (!vdTrailOk()) return 0;
@@ -2428,11 +2778,14 @@ async function vdTrailRun(tok, prog) {
   }
   if (tok !== VD.tok) return -1;
   if (!L.length) return 0;
-  const F = own ? vtFinder(W, H) : vtStandIn(W, H);
+  const mine = own ? await vdLight(tok) : null; if (tok !== VD.tok) return -1;
+  const F = mine || (own ? vtFinder(W, H) : vtStandIn(W, H));
   const fr = [];
-  for (const t of vtLearnTimes(VD.plan.map(p => ({h: p.h, k: p.a.k})), VD.dur)) { const px = await vtGrab(v, t, W, H); if (px) fr.push(px.slice()) }
-  if (tok !== VD.tok) return -1;
-  try { F.learn(own ? fr : [fr[0], fr[fr.length >> 1], fr[fr.length - 1]].filter(Boolean)) } catch (e) {}
+  if (!mine) {
+    for (const t of vtLearnTimes(VD.plan.map(p => ({h: p.h, k: p.a.k})), VD.dur)) { const px = await vtGrab(v, t, W, H); if (px) fr.push(px.slice()) }
+    if (tok !== VD.tok) return -1;
+    try { F.learn(own ? fr : [fr[0], fr[fr.length >> 1], fr[fr.length - 1]].filter(Boolean)) } catch (e) {}
+  }
   // the tama's size: the finder's own, or what video_end.js saw on the ken in this clip (at its own frame size), else
   // from these frames once the first tries are read
   const clip = v.currentSrc || v.src;
@@ -2461,10 +2814,65 @@ async function vdTrailRun(tok, prog) {
   let n = 0;
   for (const T of L) {
     const o = vtFuse({rep: T.r, hit: T.p.h, frames: T.frames, W, H, r0, fps, down, gk, gkSure: cs.sure});
-    if (o.dots.length) { VD.trail.set(T.p.a.id, {dots: o.dots, t0: o.dots[0].t, t1: o.dots[o.dots.length - 1].t, info: o.info}); n++ }
+    if (o.dots.length) { VD.trail.set(T.p.a.id, {dots: o.dots, t0: o.dots[0].t, t1: o.dots[o.dots.length - 1].t, info: o.info, after: vtAfter(T.frames, T.p.h, r0), know: vtKnow(o.dots, T.frames, W, H, r0)}); n++ }
   }
   VD.trailClip = {r0, down, gk, sure: cs.sure, n: cs.n, W, H};
+  // is it the tama it followed? In a light or a room its colours don't suit, the finder still offers spots, and a path can be laid
+  // through them (its flights passed vtFlight as often as real ones). But it knows them far less well: over a clip's tries, 0.61 or
+  // more where the tama is plain to see, 0.54 or less in the same clips made warmer or cooler. Under VT_SEE: no trail, no word.
+  VD.see = vtSees([...VD.trail.values()].map(t => t.know)); VD.sees = F.sure !== false && VD.see >= VT_SEE;
+  if (!VD.sees) { VD.trail = new Map(); return 0 }
   return n;
+}
+// how well the finder knows what this path follows: the middle score of the candidates its finds and its flight went through (null: none)
+function vtKnow(dots, frames, W, H, r0) {
+  const s = [];
+  for (const f of frames) {
+    if (!f.c.length) continue;
+    const d = dots.find(d => d.src !== 's' && Math.abs(d.t - f.t) < 0.004); if (!d) continue;
+    let b = null, bd = 0.7 * r0; for (const c of f.c) { const e = Math.hypot(c.x - d.x * W, c.y - d.y * H); if (e < bd) { bd = e; b = c } }
+    if (b) s.push(b.s);
+  }
+  return s.length >= 3 ? vtMed(s) : null;
+}
+// and over a clip: the middle one of its tries' (0: none to go by)
+function vtSees(K) { const k = K.filter(x => x != null); return k.length ? vtMed(k) : 0 }
+// the finds that make one path with nothing but the tama's top speed between them (about 4.5 m/s, and most of a radius): the replay
+// has no say in it, so it's a witness of its own (the trail is led by the replay, right or wrong)
+function vtFree(frames, r0) {
+  return vtChain(frames, null, (t0, a, t1, b) => Math.pow(Math.hypot(b[0] - a[0], b[1] - a[1]) / (r0 / 31 * 4500 * Math.max(1e-3, t1 - t0) + 0.8 * r0), 2));
+}
+// after a landing (from 0.15 s on), where that path has the tama: in n frames, on the ken in `on` of them, and in how many at the end,
+// one after another, on it (endOn) or off it (endOff); went: how far its last three places are from where it landed, in tama widths
+function vtAfter(frames, hit, r0) {
+  const P = vtFree(frames, r0), S = [], Z = P.filter(p => p.t >= hit - 0.02), L0 = Z.filter(p => p.t <= hit + 0.12); let last = 0;
+  const mid = A => A.length ? [vtMed(A.map(p => p.x)), vtMed(A.map(p => p.y))] : null, p0 = mid(L0.length ? L0 : Z.slice(0, 1)), p1 = mid(Z.slice(-3));
+  for (const p of P) {
+    if (!(p.t >= hit + 0.15)) continue;
+    const f = frames.find(f => f.t === p.t), c = f && f.c.find(c => c.x === p.x && c.y === p.y); if (c) { S.push(c.on ? 1 : 0); last = p.t - hit }
+  }
+  let k = S.length - 1; const e = S[k]; while (k >= 0 && S[k] === e) k--;
+  const run = S.length - 1 - k;
+  return {n: S.length, on: S.reduce((s, x) => s + x, 0), endOn: e === 1 ? run : 0, endOff: e === 0 ? run : 0, last, went: p0 && p1 ? Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / (2 * r0) : 0};
+}
+// what that says: 'off' (its last three finds or more off the ken, and two tama widths or more from where it landed: a tama held up
+// to the camera on a lit ken can look off it, but it hasn't gone anywhere), 'stay' (on it nearly throughout and at the end, seen to
+// near the end of the look), or null. On 241 filmed tries: off 94 of 170 that came off (a median 9 widths away), 1 of 71 that stayed;
+// stay 63 of the 71, 1 of the 170. Both it and the stay check said off on 60, all of which had come off.
+function vtSays(s) {
+  if (!s || s.n < 2) return null;
+  if (s.endOff >= 3) return s.went >= 2 ? 'off' : null;
+  return s.endOn >= 5 && s.on >= 0.8 * s.n && s.last >= 0.8 * s.until ? 'stay' : null;
+}
+// a second look at one try, only where the stay check would change it: the tama followed from its landing to `until`, 30 times a second
+async function vdSecondLook(tok, p, until) {
+  const F = VD.finder && VD.finder.F, v = $('vd-clip'); if (!F || !F.r0 || p.h == null || !vtCv) return null;
+  const W = vtCv.width, H = vtCv.height, fps = VD.fps || 30, st = Math.max(1, Math.round(fps / 30)) / fps, S = [];
+  for (let t = Math.ceil(Math.max(0, p.h - 0.1) / st) * st; t <= Math.min(until, VD.dur - 0.02); t += st) {
+    const px = await vtGrab(v, Math.min(VD.dur - 0.01, t + 0.5 / fps), W, H); if (tok !== VD.tok) return null; if (!px) continue;
+    let c = []; try { c = F.find(px, t) || [] } catch (e) {} for (const q of c) if (q.on == null) q.on = vtOn(px, W, H, q); S.push({t, c});
+  }
+  return Object.assign(vtAfter(S, p.h, F.r0), {until: Math.min(until, VD.dur - 0.02) - p.h});
 }
 // the trail survives the trip to Ishi and back (enhance's changes) in this tab, by the clip (vdSig)
 function vdTrailSave() {
