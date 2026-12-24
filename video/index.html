@@ -6,7 +6,7 @@
 <meta name="format-detection" content="telephone=no">
 <meta name="robots" content="noindex">
 <title>SmartDama video</title>
-<!-- The video page (page build 44, question 51). SmartDama's dashboard opens it with its tries in
+<!-- The video page (page build 45, question 51). SmartDama's dashboard opens it with its tries in
      the link (after the #, so they never leave the phone). It's on HTTPS so it can offer the phone's share
      sheet: Save Video, TikTok, Messages. The video is made here, on the phone, with video_core.js. -->
 <style>
@@ -361,6 +361,22 @@ async function vdAudio(f,T,dur){
  if(f.size>160e6)return null;                         // the whole file would sit in memory
  const a=await vdDecode(await f.arrayBuffer());if(a)a.how='file';return a;
 }
+// ---- slow motion (video page 45). An iPhone's slow-motion clip comes as an ordinary 30-frame one with its middle stretched, 4 times for 120
+// frames a second and 8 for 240, and it doesn't say so. Its sound is stretched with it, so there its highest notes are gone (by 40 dB on the
+// three filmed ones; an ordinary clip has no such moment), which says where the slow part is to a few hundredths of a second. How slow is whichever puts the tries on their
+// sounds. From there on everything here goes by real time, as Ishi's does; only the video is asked for, and shows, its own (vdTv, vdTr).
+// {a, z: where the slow part starts and ends, in the clip's seconds}, or null where there's none
+function vdSlow(x,sr){
+ const w=Math.round(sr/50),n=Math.floor(x.length/w)-1;if(n<100)return null;
+ const E=[];let loud=0;                               // each 20 ms: how strong its fastest wiggles are (its fourth difference), dB
+ for(let i=0;i<n;i++){let s=0,q=0;for(let k=i*w+4;k<(i+1)*w;k++){const d=x[k]-4*x[k-1]+6*x[k-2]-4*x[k-3]+x[k-4];s+=d*d;q+=x[k]*x[k]}E.push(10*Math.log10(s/w+1e-16));loud+=q/w}
+ if(10*Math.log10(loud/n+1e-16)<-65)return null;      // a clip with no sound to speak of
+ const med=i=>{const v=E.slice(Math.max(0,i-5),i+6).sort((p,q)=>p-q);return v[v.length>>1]};
+ let a=-1,z=-1,in_=0;for(let i=0;i<n;i++)if(med(i)<-80){if(a<0)a=i;z=i;in_++}
+ return a<0||in_<50||in_<.6*(z-a+1)?null:{a:a<8?0:a*w/sr,z:z>n-9?x.length/sr:(z+1)*w/sr,k:4,ok:false};
+}
+const vdTv=t=>{const s=VD.slow;if(!s)return t;const d=(s.z-s.a)/s.k;return t<=s.a?t:t>=s.a+d?t+s.z-s.a-d:s.a+(t-s.a)*s.k};   // real seconds to the clip's own
+const vdTr=t=>{const s=VD.slow;if(!s)return t;return t<=s.a?t:t>=s.z?t-(s.z-s.a)*(1-1/s.k):s.a+(t-s.a)/s.k};                  // and back
 // landing sounds: sharp onsets (toss_align.py's: the sample-to-sample change, its peak in each 5 ms, over
 // the larger of 12 times the clip's median and its loudest 1%), at most one each 150 ms
 function vdOnsets(x,sr){
@@ -469,9 +485,9 @@ function vdPlan(items,B,dur){
   return{a,t,h,T:a.seatWords||{title:a.title,sub:a.sub},st:vdStats(a.k,a.air,a.sp,a.pg),run,steps,ok:a.k==1,seed:(a.id*2654435761)>>>0};   // page build 65: the video's seat
  }).map((p,i,P)=>{                                  // a card stays until the next try begins (its first step), 2.6 s at most
   const n=P[i+1],next=n?(n.steps.length?n.steps[0].t:n.t):Infinity;
-  p.end=Math.min(next-.08,p.t+2.6);return p});
+  p.end=Math.min(next-.08,VD.slow?vdTr(vdTv(p.t)+4):p.t+2.6);return p});   // (in slow motion, 4 s as it plays)
 }
-const VD={f:null,url:'',dur:0,B:0,B0:null,by:'',al:null,wide:null,plan:[],ons:[],atts:[],busy:false,stop:false,out:null,outUrl:'',ac:null,dest:null,tok:0,enh:false,
+const VD={f:null,url:'',dur:0,len:0,slow:null,B:0,B0:null,by:'',al:null,wide:null,plan:[],ons:[],atts:[],busy:false,stop:false,out:null,outUrl:'',ac:null,dest:null,tok:0,enh:false,
  fps:30,trail:new Map(),seats:new Map(),chk:new Set(),fresh:false};            // page build 65: the clip's frame rate; the tama's trail per try (video_trail.js);
                                                      // where the tama sat on the ken, per try (video_seat_call.js), by vdSeatKey
 // page build 55: a try the video changed (Use video to enhance tracking) carries this mark in the lists
@@ -509,7 +525,7 @@ const vdClock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 async function vdGot(f){
  if(!f||VD.busy)return;
  const tok=++VD.tok;
- vdFree();if(typeof VE_LIGHT!=='undefined'){VE_LIGHT=null;VE_WALL=0}VD.finder=null;VD.f=f;VD.plan=[];VD.enh=false;VD.trail=new Map();VD.fps=30;VD.fresh=false;vdSeatRestore();if($('vd-enh'))$('vd-enh').hidden=true;$('vd-out').hidden=true;$('vd-cv').hidden=false;$('vd-list').innerHTML='';$('vd-note').textContent='';
+ vdFree();if(typeof VE_LIGHT!=='undefined'){VE_LIGHT=null;VE_WALL=0}VD.finder=null;VD.f=f;VD.plan=[];VD.enh=false;VD.trail=new Map();VD.fps=30;VD.slow=null;VD.fresh=false;vdSeatRestore();if($('vd-enh'))$('vd-enh').hidden=true;$('vd-out').hidden=true;$('vd-cv').hidden=false;$('vd-list').innerHTML='';$('vd-note').textContent='';
  vdShow('main');vdSay('Reading the clip…','');vdAct([]);
  const g=$('vd-cv').getContext('2d');$('vd-cv').width=VW;$('vd-cv').height=VH;g.fillStyle='#1a0d0a';g.fillRect(0,0,VW,VH);
  const v=$('vd-clip');VD.url=URL.createObjectURL(f);v.src=VD.url;v.muted=true;
@@ -517,7 +533,7 @@ async function vdGot(f){
   v.addEventListener('loadedmetadata',()=>{clearTimeout(t);res(true)},{once:true});v.addEventListener('error',()=>{clearTimeout(t);res(false)},{once:true});v.load()});
  if(tok!==VD.tok)return;
  if(!md||!(v.duration>0)){vdSay('This phone can’t play that clip','');vdAct([['Choose another clip',vdOpen]]);return}
- VD.dur=v.duration;
+ VD.dur=VD.len=v.duration;                            // (len: the clip as it plays; dur: how long it really was)
  let meta={};try{meta=await vdMeta(f)}catch(e){}
  if(meta.fps)VD.fps=meta.fps;                        // page build 65
  const st=vdStart(meta,f,VD.dur);
@@ -527,20 +543,29 @@ async function vdGot(f){
  VD.B0=st&&off?vdB0(st,off):VDH.demo?(st?st.ms:Date.now()-VD.dur*1000):null;
  let ons=[];
  VD.snd=null;
- try{const au=await vdAudio(f,meta.aac,VD.dur);if(au){ons=vdOnsets(au.x,au.sr);VD.snd={how:au.how,s:au.x.length/au.sr}}}catch(e){}
+ try{const au=await vdAudio(f,meta.aac,VD.dur);if(au){ons=vdOnsets(au.x,au.sr);VD.snd={how:au.how,s:au.x.length/au.sr};if(!VDH.demo)VD.slow=vdSlow(au.x,au.sr)}}catch(e){}
  if(tok!==VD.tok)return;
- VD.ons=ons;
  const atts=(VDH.demo?VDH.demoItems(ons,VD.B0,VD.dur):VDH.items()).sort((x,y)=>x.t-y.t);
  VD.atts=atts;
  // the clip's place, by its landing sounds (vdPlace)
  const Bg=VD.B0!=null?VD.B0:st?st.ms:null;
- const P=vdPlace(atts,ons,Bg,VD.dur,VD.B0!=null?(off&&off.fresh?3000:10000):null),al=P.al,by=al?'sound':'clock';
+ const near=VD.B0!=null?(off&&off.fresh?3000:10000):null;let P=null;
+ if(VD.slow){                                         // slow motion: at the speed that puts 3 tries or more on sounds, near its own date, well clear of any other place there
+  const raw=ons;let b=null;
+  for(const k of[4,8,2]){VD.slow.k=k;const R=raw.map(o=>({t:vdTr(o.t),a:o.a})),q={al:Bg==null||!R.length?null:vdAlign(atts,R,Bg,vdTr(VD.len),near||10000),wide:null};
+   if(q.al&&q.al.n>=3&&q.al.s2<.7*q.al.s&&(!b||q.al.s>b.P.al.s))b={k,P:q}}
+  VD.slow.k=b?b.k:4;VD.slow.ok=!!b;P=b?b.P:{al:null,wide:null};
+  ons=raw.map(o=>({t:vdTr(o.t),a:o.a}));VD.dur=vdTr(VD.len);VD.fps=Math.min(240,VD.fps*VD.slow.k);
+ }else P=vdPlace(atts,ons,Bg,VD.dur,near);
+ VD.ons=ons;
+ const al=P.al,by=al?'sound':'clock';
  VD.B=al?al.B:VD.B0;VD.by=by;VD.al=al;VD.wide=P.wide;
  VD.fresh=!!(st&&off&&(off.fresh||st.ms-(st.trim||0)<VD_RESET_MS));   // page build 65: the clock's guess can be trusted (vdPlaceSure)
  if(VD.B==null){vdSay('Ishi’s clock isn’t here yet','Open this page while Ishi is on, then try again.');vdAct([['Choose another clip',vdOpen]]);return}
  // a clip newer than the tries here: the page that hosts this may keep it and come back with the rest
  // (page build 60, audit M2: the clock's guess counts too, since a chance match among older tries can place a newer clip)
  if(VDH.again){const go=await VDH.again(f,VD.B,VD.dur,VD.B0);if(go){VD.tok++;return}if(tok!==VD.tok)return}
+ if(VD.slow&&!VD.slow.ok){vdSay('Can’t line up this slow-motion clip','Too few of its landings can be heard.');vdAct([['Choose another clip',vdOpen]]);return}
  vdReplan();
  // the steps of the tries in it, for the cards that build up a trick (the dashboard asks Ishi for them)
  if(VDH.steps&&!VDH.demo){const ch=await VDH.steps(VD.plan.map(p=>p.a));if(tok!==VD.tok)return;if(ch)vdReplan()}
@@ -553,15 +578,15 @@ async function vdGot(f){
 // a frame to look at: the best try's landing (vdBest), or the start (muted: a tap plays it with sound later)
 async function vdStill(tok){
  const v=$('vd-clip'),g=$('vd-cv').getContext('2d');
- try{await v.play();v.pause();const p=vdBest(VD.plan);v.currentTime=p?Math.min(Math.max(p.t+.15,0),VD.dur-.05):0;
+ try{await v.play();v.pause();const p=vdBest(VD.plan);v.currentTime=p?Math.min(Math.max(vdTv(p.t+.15),0),VD.len-.05):0;
   await new Promise(r=>{const t=setTimeout(r,1500);v.addEventListener('seeked',()=>{clearTimeout(t);r()},{once:true})})}catch(e){}
  if(tok!==VD.tok)return;
- vdDraw(g,v.currentTime,true);
+ vdDraw(g,vdTr(v.currentTime),true);
 }
 function vdReplan(){
  for(const a of VD.atts){const q=VD.seats.get(vdSeatKey(a));if(q){a.seat=q.seat;if(q.words)a.seatWords=q.words}}   // page build 65
  VD.plan=vdPlan(VD.atts,VD.B,VD.dur);
- $('vd-list').innerHTML=VD.plan.map(p=>`<li><span>${vdClock(Math.max(0,p.t))}</span><b>${esc(p.T.title)}${p.a.v||p.a.seatWords?VD_VMARK:VD.chk.has(vdSeatKey(p.a))?VD_TICK:''}</b></li>`).join('');
+ $('vd-list').innerHTML=VD.plan.map(p=>`<li><span>${vdClock(Math.max(0,vdTv(p.t)))}</span><b>${esc(p.T.title)}${p.a.v||p.a.seatWords?VD_VMARK:VD.chk.has(vdSeatKey(p.a))?VD_TICK:''}</b></li>`).join('');
 }
 // page build 65: where the video put the tama on the ken (video_seat_call.js), per try: kept on this phone only (Ishi has no
 // edge yet, so it's not among enhance's changes to Ishi), by the try's id and time (the items are made again after a trip
@@ -629,7 +654,8 @@ function vdPlaceSure(){
 }
 // and sure enough to overrule Ishi: a clip placed a little wrong shows both of the video's witnesses the same wrong moment. On two or
 // three landings 1 trim in 180 was over 60 ms off; on four, or three with nothing else near, none
-function vdPlaceStrong(){const al=VD.al;return!!al&&(al.n>=4||al.n>=3&&al.s2<.35*al.s)}
+function vdPlaceStrong(){const al=VD.al;return!!al&&!VD.slow&&(   // (nor in slow motion, until that's been tried on more clips)
+ al.n>=4||al.n>=3&&al.s2<.35*al.s)}
 function vdEnhShow(){const b=$('vd-enh');if(!b)return;
  const could=!(VD.enh||vdEnhDone()||VDH.demo||!VDH.amend||!vdEndOk()||!vdEnhJudge().length);
  b.hidden=!could||!vdPlaceSure();
@@ -639,7 +665,7 @@ function vdEnhShow(){const b=$('vd-enh');if(!b)return;
 // three taps on the words under the picture: how the clip was read and placed, to send along when something looks off
 function vdInfo(){
  const f=VD.f||{size:0,name:''},v=$('vd-clip'),s=VD.snd,a=VD.al,w=VD.wide,r=x=>x==null?'-':(+x).toFixed(2),L=VD.plan.filter(p=>p.a.k==1||p.a.k==4),K=L.filter(p=>p.h!=null),c=VD.finder;
- return[(f.name.match(/\.\w+$/)||['?'])[0]+' '+(f.size/1e6).toFixed(0)+' MB '+v.videoWidth+'x'+v.videoHeight+' '+Math.round(VD.fps)+' fps '+r(VD.dur)+' s',
+ return[(f.name.match(/\.\w+$/)||['?'])[0]+' '+(f.size/1e6).toFixed(0)+' MB '+v.videoWidth+'x'+v.videoHeight+' '+Math.round(VD.fps)+' fps '+r(VD.len)+' s'+(VD.slow?', slow '+VD.slow.k+'x from '+r(VD.slow.a)+' to '+r(VD.slow.z)+' s, really '+r(VD.dur)+' s':''),
   'sound '+(s?s.how+' '+r(s.s)+' s':'none')+', '+(VD.ons||[]).length+' knocks',
   'by '+VD.by+(a?' '+a.n+' '+r(a.s)+'/'+r(a.s2):'')+(w?' wide '+w.n+' '+r(w.s)+'/'+r(w.s2):'')+(VD.B0!=null?' '+Math.round(VD.B-VD.B0)+' ms from the date':'')+(VD.fresh?'':', old clock'),
   'landings '+L.length+', '+K.length+' with a knock, '+K.filter(p=>vdHeardAt(p.h,.08)).length+' heard',
@@ -840,7 +866,7 @@ async function vdRecLag(type){
  }catch(e){return dflt}
 }
 async function vdLead(v){
- const on=VD.ons.filter(o=>o.t>=1&&o.t<VD.dur-1).sort((x,y)=>y.a-x.a)[0];
+ const on=VD.ons.map(o=>({t:vdTv(o.t),a:o.a})).filter(o=>o.t>=1&&o.t<VD.len-1).sort((x,y)=>y.a-x.a)[0];
  const dflt=()=>0;
  if(!on||!VD.an)return dflt();
  const an=VD.an,buf=new Float32Array(an.fftSize),sr=VD.ac.sampleRate;
@@ -882,7 +908,7 @@ function vdDone(blob){                               // a finished video, on sho
  const ext=/webm/.test(blob.type)?'webm':'mp4',o=$('vd-out');o.src=VD.outUrl;o.hidden=false;$('vd-cv').hidden=true;
  const d=new Date(VD.B-(VDH.off()||{d:0}).d),pad=x=>String(x).padStart(2,'0');
  const name='SmartDama '+d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+pad(d.getMinutes())+'.'+ext;
- vdSay('Your video is ready',(blob.size/1e6).toFixed(1)+' MB · '+VD.dur.toFixed(0)+' s');
+ vdSay('Your video is ready',(blob.size/1e6).toFixed(1)+' MB · '+VD.len.toFixed(0)+' s');
  const file=new File([blob],name,{type:(blob.type||'video/mp4').split(';')[0]});
  let share=false;try{share=!!(navigator.canShare&&navigator.share&&navigator.canShare({files:[file]}))}catch(e){}
  // Share opens the phone's share sheet: Messages, TikTok and Save Video, with their own icons
@@ -933,8 +959,8 @@ async function vdMake(){
    // time of the frame on show (requestVideoFrameCallback's mediaTime). currentTime runs ahead of it, by 35 to 100 ms in Chrome
    // here. What's drawn and when is as before, so the recording stays in step with its sound.
    let mt=null;if(typeof v.requestVideoFrameCallback==='function'){const f=(n,m)=>{mt=m.mediaTime;if(VD.busy&&!v.ended)v.requestVideoFrameCallback(f)};v.requestVideoFrameCallback(f)}
-   function frame(){vdDraw(g,mt!=null?mt:v.currentTime);vdProg(v.currentTime/VD.dur);
-    if(v.ended||VD.stop||(v.paused&&v.currentTime>=VD.dur-.05))return res();requestAnimationFrame(frame)}
+   function frame(){vdDraw(g,vdTr(mt!=null?mt:v.currentTime));vdProg(v.currentTime/VD.len);
+    if(v.ended||VD.stop||(v.paused&&v.currentTime>=VD.len-.05))return res();requestAnimationFrame(frame)}
    requestAnimationFrame(frame)});
   if(!v.ended){try{v.pause()}catch(e){}}
   if(!VD.stop&&VD.lead>0)await new Promise(r=>setTimeout(r,VD.lead*1000+60));   // the held-back sound's end
@@ -1244,7 +1270,7 @@ function veSeek(v, t) {
     const fin = ok => { if (!done) { done = true; clearTimeout(to); v.removeEventListener('seeked', on); res(ok) } };
     const on = () => fin(true), to = setTimeout(() => fin(false), 3000);
     v.addEventListener('seeked', on);
-    v.currentTime = t;
+    v.currentTime = typeof vdTv === 'function' ? vdTv(t) : t;   // t is real time; a slow-motion clip has its own (video page 45)
   });
 }
 // the picture after a seek, its pixels W x H (video page 43). Safari can say a seek is done a moment before its picture changes, and a
@@ -1257,7 +1283,7 @@ async function vePic(v, g, W, H) {
   const same = d => { for (let i = 0; i < d.length; i++) if (d[i] !== M.d[i]) return false; return true };
   let d = draw(); M.n++;
   if (!M.d || M.W !== W || M.H !== H || M.clip !== clip) { await wait(80); d = draw() }
-  else if (Math.abs(t - M.t) > 0.7 / (typeof VD !== 'undefined' && VD.fps || 30) && (M.helped || M.vain < 3) && same(d)) {
+  else if (Math.abs(t - M.t) > 0.7 / (typeof VD !== 'undefined' && VD.fps / (VD.slow ? VD.slow.k : 1) || 30) && (M.helped || M.vain < 3) && same(d)) {
     let k = 0; for (; k < 12; k++) { await wait(16); d = draw(); if (!same(d)) break }
     if (k < 12) M.helped++; else M.vain++;
   }
@@ -1270,7 +1296,7 @@ async function veGrab(v, t, W, H) {
 }
 async function vdEnded(v, a, b, said) {
   if (!(b - a >= VE_MIN_WIN)) return {end: '?', conf: 0, why: 'a window under 0.15 s'};
-  const vw = v.videoWidth, vh = v.videoHeight, dur = v.duration || b + 1;
+  const vw = v.videoWidth, vh = v.videoHeight, dur = (typeof VD !== 'undefined' && VD.dur) || v.duration || b + 1;
   if (!vw || !vh) return {end: '?', conf: 0, why: 'no picture'};
   const s = VE_LONG / Math.max(vw, vh), W = Math.round(vw * s), H = Math.round(vh * s);
   if (!veCv) { veCv = document.createElement('canvas'); veG = null }
@@ -1739,7 +1765,7 @@ async function vsReadStay(v, p, rp, opts) {
     const a0 = vsAxesAt(rp, land + 300); if (!a0) return null;
     const F0 = vsFeasible(a0.X, a0.Z, opts.seats);
     if (!F0.seats.includes('spike') || !(F0.seats.includes('edge0') || F0.seats.includes('edge1'))) return null;
-    const dur = v.duration || Infinity, until = opts.until != null ? opts.until : p.end != null ? p.end : p.h + 0.8;
+    const dur = (typeof VD !== 'undefined' && VD.dur) || v.duration || Infinity, until = opts.until != null ? opts.until : p.end != null ? p.end : p.h + 0.8;
     const ts = [0.3, 0.45, 0.6, 0.75].map(d => p.h + d).filter(t => t < until - 0.05 && t < dur - 0.03);
     if (ts.length < 2) return null;
     const vw = v.videoWidth, vh = v.videoHeight; if (!vw || !vh) return null;
