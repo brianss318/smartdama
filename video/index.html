@@ -6,7 +6,7 @@
 <meta name="format-detection" content="telephone=no">
 <meta name="robots" content="noindex">
 <title>SmartDama video</title>
-<!-- The video page (page build 42, question 51). SmartDama's dashboard opens it with its tries in
+<!-- The video page (page build 43, question 51). SmartDama's dashboard opens it with its tries in
      the link (after the #, so they never leave the phone). It's on HTTPS so it can offer the phone's share
      sheet: Save Video, TikTok, Messages. The video is made here, on the phone, with video_core.js. -->
 <style>
@@ -245,6 +245,7 @@ async function vdMeta(f){
    if(m){const d=Date.parse(m[0].replace(/([+-]\d\d)(\d\d)$/,'$1:$2'));if(d>0)out.qt=d}
    try{const tm=vdTrimMs(buf,hdr);if(tm)out.trim=tm}catch(e){}
    try{if(typeof vtFps==='function'){const fr=vtFps(buf,hdr);if(fr)out.fps=fr}}catch(e){}   // page build 65: for the trail's frames
+   try{const tk=vdAacTrack(buf,hdr);if(tk)out.aac=tk}catch(e){}                            // video page 43: its sound track
   }
   off+=size;
  }
@@ -264,15 +265,101 @@ function vdStart(meta,f,dur){                         // {ms, how, trim}: the cl
 // re-setting a clock doesn't change the dates already stamped on clips. A clip dated after it is untouched.
 const VD_RESET_MS=1797951000000,VD_RESET_D=-224513;
 function vdB0(st,off){return st.ms+(st.ms-(st.trim||0)<VD_RESET_MS?VD_RESET_D:off.d)}   // page 64: the date stamped, a trimmed clip's in-point aside
-// the clip's sound, as 16 kHz mono (decodeAudioData resamples to its context's rate)
-async function vdAudio(f){
- if(f.size>160e6)return null;                         // the whole file would sit in memory
+// ---- the clip's sound (video page 43). Safari reads no sound out of an iPhone's .mov (WebKit bug 228971; an .mp4 is fine), so on a
+// phone every clip was placed by its date alone and Use video never came up (Dec 23).
+// The sound inside is AAC either way, so its packets are taken out of the file and put in a plain sound file, which any
+// browser decodes. Only the sound is read, so a big 4K clip isn't loaded whole.
+const VD_SRS=[96000,88200,64000,48000,44100,32000,24000,22050,16000,12000,11025,8000,7350];
+// the first AAC track in a file's moov box (buf, its header hdr bytes long): {ts: its timescale, fi, ch: its rate and channels,
+// at: the clip's second at the track's own time 0 (its edit list), S: every packet's [offset, bytes, time]}, or null
+function vdAacTrack(buf,hdr){
+ const dv=new DataView(buf.buffer,buf.byteOffset,buf.length),u8=a=>dv.getUint8(a),u32=a=>dv.getUint32(a),u64=a=>u32(a)*4294967296+u32(a+4);
+ const cc=a=>String.fromCharCode(u8(a),u8(a+1),u8(a+2),u8(a+3)),kid=(p,n)=>{let r=null;if(p)vdBoxes(dv,p[0],p[1],(t,a,b)=>{if(!r&&t===n)r=[a,b]});return r};
+ let mts=0,T=null;
+ vdBoxes(dv,hdr,buf.length,(t,a,b)=>{
+  if(t==='mvhd')mts=u32(a+(u8(a)===1?20:12));
+  if(t!=='trak'||T)return;
+  const md=kid([a,b],'mdia'),hd=kid(md,'hdlr'),mh=kid(md,'mdhd'),st=kid(kid(md,'minf'),'stbl');
+  if(!hd||!mh||!st||cc(hd[0]+8)!=='soun')return;
+  const sd=kid(st,'stsd'),sz=kid(st,'stsz'),sc=kid(st,'stsc'),tt=kid(st,'stts'),c4=kid(st,'stco'),c8=kid(st,'co64');
+  if(!sd||!sz||!sc||!tt||!(c4||c8)||cc(sd[0]+12)!=='mp4a')return;      // (an iPhone's spatial sound is a second track, 'apac')
+  // its kind of AAC, from the esds box (in a .mov it's inside another one, so it's looked for by name)
+  let p=-1;for(let i=sd[0]+16;i+8<sd[1];i++)if(u32(i)===0x65736473){p=i+8;break}
+  if(p<0)return;
+  const tag=()=>{const k=u8(p++);while(u8(p++)&128);return k};
+  if(tag()!==3)return;p+=2;const fl=u8(p++);if(fl&128)p+=2;if(fl&64)p+=1+u8(p);if(fl&32)p+=2;
+  if(tag()!==4)return;p+=13;if(tag()!==5)return;
+  const fi=(u8(p)&7)<<1|u8(p+1)>>7,ch=u8(p+1)>>3&15;if(u8(p)>>3!==2||!VD_SRS[fi]||ch<1||ch>2)return;
+  // where each packet is, and when
+  const ts=u32(mh[0]+(u8(mh[0])===1?20:12)),one=u32(sz[0]+4),N=u32(sz[0]+8),nc=u32((c4||c8)[0]+4),ns=u32(sc[0]+4),nt=u32(tt[0]+4),S=[];
+  let i=0,e=0,q=0,used=0,m=0;
+  for(let c=0;c<nc&&i<N;c++){
+   while(e+1<ns&&u32(sc[0]+8+12*(e+1))<=c+1)e++;
+   let o=c4?u32(c4[0]+8+4*c):u64(c8[0]+8+8*c);
+   for(let k=u32(sc[0]+12+12*e);k>0&&i<N;k--,i++){
+    const n=one||u32(sz[0]+12+4*i);S.push([o,n,m]);o+=n;
+    if(used>=u32(tt[0]+8+8*q)&&q+1<nt){q++;used=0}
+    m+=u32(tt[0]+12+8*q);used++}
+  }
+  let at=0;const el=kid(kid([a,b],'edts'),'elst');     // empty edits push it later; the first real one says where it starts
+  if(el){const v=u8(el[0]),n=u32(el[0]+4),w=v===1?20:12;
+   for(let k=0;k<n;k++){const x=el[0]+8+k*w,mt=v===1?dv.getInt32(x+8)*4294967296+u32(x+12):dv.getInt32(x+4);
+    if(mt>=0){at-=mt/ts;break}at+=(v===1?u64(x):u32(x))/(mts||600)}}
+  if(ts&&S.length)T={ts,fi,ch,at,S};
+ });
+ return T;
+}
+// the packets that sound within the clip: {P, t0: the clip's second where the first one starts}
+async function vdAacCut(f,T,dur){
+ const S=T.S.filter(s=>{const t=T.at+s[2]/T.ts;return t>-.15&&t<dur+.1}),P=[];if(S.length<4)return null;
+ for(let i=0;i<S.length;){let j=i+1,e=S[i][0]+S[i][1];while(j<S.length&&S[j][0]===e){e+=S[j][1];j++}
+  const b=new Uint8Array(await f.slice(S[i][0],e).arrayBuffer());let o=0;for(;i<j;i++){P.push(b.subarray(o,o+S[i][1]));o+=S[i][1]}}
+ return{P,t0:T.at+S[0][2]/T.ts};
+}
+function vdJoin(head,P,each){                          // head's bytes, then each packet's own header (each) and the packet
+ let n=head.length;for(const p of P)n+=p.length+(each?7:0);
+ const u=new Uint8Array(n);u.set(head);n=head.length;for(const p of P){if(each){u.set(each(p.length+7),n);n+=7}u.set(p,n);n+=p.length}
+ return u.buffer;
+}
+function vdM4a(T,P){                                   // as an .m4a: one track, every packet in one chunk
+ const U=n=>[n>>>24,n>>>16&255,n>>>8&255,n&255],Z=n=>new Array(n).fill(0),V=Z(4),sr=VD_SRS[T.fi],n=P.length,D=U(n*1024);
+ const B=(t,...k)=>{const b=[].concat(...k);return[...U(b.length+8),...[...t].map(c=>c.charCodeAt(0)),...b]};
+ const MX=[...U(65536),...Z(12),...U(65536),...Z(12),...U(1073741824)],A=s=>[...s].map(c=>c.charCodeAt(0));
+ const sd=B('stsd',V,U(1),B('mp4a',Z(6),[0,1],Z(8),[0,T.ch,0,16],Z(4),[sr>>8&255,sr&255,0,0],
+  B('esds',V,[3,25,0,0,0,4,17,64,21,0,0,0],Z(8),[5,2,16|T.fi>>1,(T.fi&1)<<7|T.ch<<3,6,1,2])));
+ const sizes=[];for(const p of P)sizes.push(...U(p.length));
+ const moov=off=>B('moov',B('mvhd',V,Z(8),U(sr),D,U(65536),[1,0],Z(10),MX,Z(24),U(2)),
+  B('trak',B('tkhd',[0,0,0,7],Z(8),U(1),Z(4),D,Z(12),[1,0,0,0],MX,Z(8)),
+   B('mdia',B('mdhd',V,Z(8),U(sr),D,[0x55,0xC4,0,0]),B('hdlr',V,Z(4),A('soun'),Z(12),[0]),
+    B('minf',B('smhd',V,Z(4)),B('dinf',B('dref',V,U(1),B('url ',[0,0,0,1]))),
+     B('stbl',sd,B('stts',V,U(1),U(n),U(1024)),B('stsc',V,U(1),U(1),U(n),U(1)),B('stsz',V,U(0),U(n),sizes),B('stco',V,U(1),U(off)))))));
+ const ft=B('ftyp',A('M4A '),Z(4),A('M4A mp42isom'),Z(4)),k=ft.length+moov(0).length+8;let len=8;for(const p of P)len+=p.length;
+ return vdJoin([...ft,...moov(k),...U(len),...A('mdat')],P);
+}
+function vdAdts(T,P){                                  // as a plain AAC stream: 7 bytes ahead of each packet
+ return vdJoin([],P,n=>[255,241,64|T.fi<<2|T.ch>>2,(T.ch&3)<<6|n>>11,n>>3&255,(n&7)<<5|31,252])}
+// a sound file's bytes, as 16 kHz mono (decodeAudioData resamples to its context's rate)
+async function vdDecode(buf){
  const OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!OAC)return null;
- const buf=await f.arrayBuffer(),ctx=new OAC(1,1,16000);
- const ab=await new Promise((res,rej)=>{const p=ctx.decodeAudioData(buf,res,rej);if(p&&p.then)p.then(res,rej)});
+ const ctx=new OAC(1,1,16000);let to;
+ const ab=await new Promise((res,rej)=>{to=setTimeout(()=>rej(new Error('no answer')),20000);const p=ctx.decodeAudioData(buf,res,rej);if(p&&p.then)p.then(res,rej)}).finally(()=>clearTimeout(to));
  const n=ab.length,x=new Float32Array(n),c=ab.numberOfChannels;
  for(let k=0;k<c;k++){const d=ab.getChannelData(k);for(let i=0;i<n;i++)x[i]+=d[i]/c}
  return{x,sr:ab.sampleRate};
+}
+// the clip's sound from its first moment on, {x, sr, how}: its own track, or the whole file where it has none like that
+async function vdAudio(f,T,dur){
+ if(T)try{
+  const K=await vdAacCut(f,T,dur),want=K?K.P.length*1024/VD_SRS[T.fi]:0;
+  if(K)for(const[how,mk]of[['m4a',vdM4a],['adts',vdAdts]])try{
+   const a=await vdDecode(mk(T,K.P)),miss=a?want-a.x.length/a.sr:9;if(Math.abs(miss)>.2)continue;
+   // a decoder that leaves out the track's silent start (2,112 samples) starts that much later
+   const k=Math.round((-K.t0-(miss>.03?miss:0))*a.sr),x=k>=0?a.x.subarray(k):new Float32Array(a.x.length-k);if(k<0)x.set(a.x,-k);
+   return{x:x.subarray(0,Math.ceil(dur*a.sr)),sr:a.sr,how};
+  }catch(e){}
+ }catch(e){}
+ if(f.size>160e6)return null;                         // the whole file would sit in memory
+ const a=await vdDecode(await f.arrayBuffer());if(a)a.how='file';return a;
 }
 // landing sounds: sharp onsets (toss_align.py's: the sample-to-sample change, its peak in each 5 ms, over
 // the larger of 12 times the clip's median and its loudest 1%), at most one each 150 ms
@@ -338,8 +425,12 @@ function vdPlace(atts,ons,Bg,dur,near){
  let al=null;
  if(clear(wide))al=wide;
  else if(near!=null){
-  const r=vdAlign(atts,ons,Bg,dur,near);
-  if(r&&(r.n>=2||(r.n==1&&r.s>=.5&&r.s2<.6*r.s))&&!(wide&&Math.abs(wide.B-r.B)>250&&wide.n>=r.n+2&&wide.s>=1.5*r.s))al=r;
+  // video page 43: with the clocks just compared (near 3 s) the date is good to a second. So no lucky match elsewhere in the evening
+  // outvotes the place beside it, and a lone knock counts only within that second: of 4,698 trims, as many placed right, and the ones a
+  // sound placed wrong down from 4.3% to 2.7%
+  const r=vdAlign(atts,ons,Bg,dur,near),trust=near<=3000;
+  if(r&&(r.n>=2||(r.n==1&&r.s>=.5&&r.s2<.6*r.s&&(!trust||Math.abs(r.B-Bg)<1000)))
+   &&(trust||!(wide&&Math.abs(wide.B-r.B)>250&&wide.n>=r.n+2&&wide.s>=1.5*r.s)))al=r;
  }
  if(!al){const w=vdAlign(atts,ons,Bg,dur,Infinity);if(w&&w.n>=4&&w.s2<.6*w.s)al=w}
  return{al,wide};
@@ -435,7 +526,8 @@ async function vdGot(f){
  const off=VDH.off();
  VD.B0=st&&off?vdB0(st,off):VDH.demo?(st?st.ms:Date.now()-VD.dur*1000):null;
  let ons=[];
- try{const au=await vdAudio(f);if(au)ons=vdOnsets(au.x,au.sr)}catch(e){}
+ VD.snd=null;
+ try{const au=await vdAudio(f,meta.aac,VD.dur);if(au){ons=vdOnsets(au.x,au.sr);VD.snd={how:au.how,s:au.x.length/au.sr}}}catch(e){}
  if(tok!==VD.tok)return;
  VD.ons=ons;
  const atts=(VDH.demo?VDH.demoItems(ons,VD.B0,VD.dur):VDH.items()).sort((x,y)=>x.t-y.t);
@@ -528,11 +620,31 @@ function vdPlaceSure(){
  // Page build 65 (SETUP "Dec 22, 8:55 PM", the clock first): only where the clock's guess can't be trusted. With a fresh
  // offset, or a clip from before 08:50 on Dec 22 with its fixed correction (vdB0), the sound's place near the guess is enough.
  if(!VD.fresh&&(!w||Math.abs(w.B-al.B)>250||!(w.s2<.7*w.s)))return false;
+ // Video page 43: four landings or more on sounds settle it, however many soft ones went unheard: of 8,894 trims cut from the filmed
+ // clips, 907 had that, none of them more than 14 ms off. (A clip of 21 tries, 13 on their sounds, was turned away for the other 8.)
+ if(al.n>=4)return true;
  const C=VD.plan.filter(p=>(p.a.k==1||p.a.k==4)&&p.h!=null);if(!C.length)return false;
  return C.filter(p=>vdHeardAt(p.h,.08)).length*3>=C.length*2;
 }
+// and sure enough to overrule Ishi: a clip placed a little wrong shows both of the video's witnesses the same wrong moment. On two or
+// three landings 1 trim in 180 was over 60 ms off; on four, or three with nothing else near, none
+function vdPlaceStrong(){const al=VD.al;return!!al&&(al.n>=4||al.n>=3&&al.s2<.35*al.s)}
 function vdEnhShow(){const b=$('vd-enh');if(!b)return;
- b.hidden=VD.enh||vdEnhDone()||VDH.demo||!VDH.amend||!vdEndOk()||!vdEnhJudge().length||!vdPlaceSure()}
+ const could=!(VD.enh||vdEnhDone()||VDH.demo||!VDH.amend||!vdEndOk()||!vdEnhJudge().length);
+ b.hidden=!could||!vdPlaceSure();
+ // video page 43: and why not, where it isn't offered (it was missing with no word of why)
+ if(could&&b.hidden)$('vd-note').textContent=!VD.snd?'Can’t follow the tama in this clip: it has no sound to line up with':
+  'Can’t follow the tama in this clip: too few of its landings can be heard'}
+// three taps on the words under the picture: how the clip was read and placed, to send along when something looks off
+function vdInfo(){
+ const f=VD.f||{size:0,name:''},v=$('vd-clip'),s=VD.snd,a=VD.al,w=VD.wide,r=x=>x==null?'-':(+x).toFixed(2),L=VD.plan.filter(p=>p.a.k==1||p.a.k==4),K=L.filter(p=>p.h!=null),c=VD.finder;
+ return[(f.name.match(/\.\w+$/)||['?'])[0]+' '+(f.size/1e6).toFixed(0)+' MB '+v.videoWidth+'x'+v.videoHeight+' '+Math.round(VD.fps)+' fps '+r(VD.dur)+' s',
+  'sound '+(s?s.how+' '+r(s.s)+' s':'none')+', '+(VD.ons||[]).length+' knocks',
+  'by '+VD.by+(a?' '+a.n+' '+r(a.s)+'/'+r(a.s2):'')+(w?' wide '+w.n+' '+r(w.s)+'/'+r(w.s2):'')+(VD.B0!=null?' '+Math.round(VD.B-VD.B0)+' ms from the date':'')+(VD.fresh?'':', old clock'),
+  'landings '+L.length+', '+K.length+' with a knock, '+K.filter(p=>vdHeardAt(p.h,.08)).length+' heard',
+  VD.took?'read in '+r(VD.took)+' s, '+VE_PIC.n+' frames, late '+VE_PIC.helped+'/'+VE_PIC.vain+(c&&c.F?', sees '+VD.sees+' '+(VD.contest||(c.F.usual===false?'learned':'usual')):''):'not read'].join(' · ');
+}
+{let n=0,at=0;const e=$('vd-w')&&$('vd-w').parentNode;if(e)e.addEventListener('click',()=>{const t=Date.now();n=t-at<700?n+1:1;at=t;if(n==3&&VD.f){n=0;$('vd-note').textContent=vdInfo()}})}
 function vdEnhWindow(i){                              // the hold, in the clip's seconds: [from, to]
  const p=VD.plan[i],nx=VD.plan[i+1];let b=p.t+1.2;
  if(nx){let n=nx.t-(nx.a.air||0)/1000;if(nx.steps.length)n=Math.min(n,nx.steps[0].t-.4);b=Math.min(b,n-.1)}
@@ -541,7 +653,7 @@ function vdEnhWindow(i){                              // the hold, in the clip's
 async function vdEnhance(){
  if(VD.busy||!vdEndOk()||!vdPlaceSure())return;
  const L=vdEnhJudge();if(!L.length)return;
- const tok=VD.tok,v=$('vd-clip'),ch=[],ask=[];let n=0,seen=0;VD.sees=null;
+ const tok=VD.tok,v=$('vd-clip'),ch=[],ask=[],T0=Date.now(),SEEN=new Set();let n=0,seen=0;VD.sees=null;VD.took=0;   // SEEN: the tries the video could check, each once
  VD.busy=true;$('vd-enh').hidden=true;vdAct([]);vdWake(true);
  try{
   try{await v.play();v.pause()}catch(e){}           // (an iPhone gives frames to a clip that has played once)
@@ -562,7 +674,7 @@ async function vdEnhance(){
      p.a.seat={seat:st.seat,margin:st.margin,n:st.n};if(w)p.a.seatWords=w;
      VD.seats.set(vdSeatKey(p.a),{seat:p.a.seat,words:w||null})}
    }
-   if(r)seen++;
+   if(r)SEEN.add(p.a.id);
    if(p.a.k==1&&p.h!=null&&!(r&&r.end!=='?'))ask.push(p);   // page build 68: a catch it couldn't tell (vdSecondLook, below)
    if(r&&((p.a.k==1&&r.end==='stay')||(p.a.k==4&&r.end==='off')))VD.chk.add(vdSeatKey(p.a));   // page build 65: it agreed (a tick)
    const cup=p.a.cup!=null?p.a.cup:-1;
@@ -588,17 +700,18 @@ async function vdEnhance(){
    const strange=!!(VD.finder&&VD.finder.F&&VD.finder.F.usual===false);
    const look=async id=>{const j=VD.plan.findIndex(p=>p.a.id===id),p=VD.plan[j];if(!p)return null;
     vdSay('Looking again…','');try{return vtSays(await vdSecondLook(tok,p,Math.max(vdEnhWindow(j)[1],p.h+.5)))}catch(e){return null}};
-   for(let i=ch.length-1;i>=0;i--){const s=VD.sees&&!strange?await look(ch[i].id):null;if(tok!==VD.tok)return;
+   for(let i=ch.length-1;i>=0;i--){const s=VD.sees&&!strange&&vdPlaceStrong()?await look(ch[i].id):null;if(tok!==VD.tok)return;
     if(s!==(ch[i].k===4?'off':'stay'))ch.splice(i,1)}
    if(VD.sees){
-    for(const p of ask){const s=await look(p.a.id);if(tok!==VD.tok)return;if(s==='stay'){VD.chk.add(vdSeatKey(p.a));seen++}}
+    for(const p of ask){const s=await look(p.a.id);if(tok!==VD.tok)return;if(s==='stay'){VD.chk.add(vdSeatKey(p.a));SEEN.add(p.a.id)}}
     for(const p of VD.plan){const t=aft(p.a.id);if(p.a.k!=4||t.n<4||t.on>.2*t.n||VD.chk.has(vdSeatKey(p.a))||ch.some(c=>c.id===p.a.id))continue;
-     VD.chk.add(vdSeatKey(p.a));seen++}}
-   if(VD.sees===false){VD.chk.clear();VD.seats.clear();seen=0}
+     VD.chk.add(vdSeatKey(p.a));SEEN.add(p.a.id)}}
+   if(VD.sees===false){VD.chk.clear();VD.seats.clear();SEEN.clear()}
+   seen=SEEN.size;
   }
   if(VD.seats.size||VD.chk.size)vdSeatSave();         // page build 65: the cards and the list with the video's seats and ticks
   vdReplan();
- }finally{VD.busy=false;vdProg(null);vdWake(false)}
+ }finally{VD.busy=false;vdProg(null);vdWake(false);VD.took=(Date.now()-T0)/1000}
  VD.enh=true;try{sessionStorage.setItem('sd.vd-enh',vdSig(VD.f))}catch(e){}
  if(VD.trail&&VD.trail.size)await vdStill(tok);
  if(tok!==VD.tok)return;
@@ -649,12 +762,7 @@ function vdDraw(g,tc,still){
   g.fillStyle='rgba(42,26,22,.55)';rr(g,VW-28-w-40,40,w+40,56,28);g.fill();g.fillStyle='#fff';g.fillText(s,VW-28-w-20,78)}
  // a try: its card pops up at the landing, stays until the next try (2.6 s at most), and fades
  const P=VD.plan.find(p=>tc>=p.t-.008&&tc<p.end);
- // earlier steps of a try, as they land
- const S_=VD.plan.find(p=>p.steps.length&&tc>=p.steps[0].t&&tc<p.t);
- if(S_){let x=36;g.font='800 30px '+vdF0;
-  for(const s of S_.steps){if(tc<s.t)break;const w=g.measureText(s.w).width+40,k=Math.min(1,(tc-s.t)/.15);
-   g.globalAlpha=k;g.fillStyle='rgba(255,253,251,.94)';rr(g,x,VH-200-(1-k)*20,w,58,29);g.fill();g.fillStyle='#C2301B';g.fillText(s.w,x+20,VH-160-(1-k)*20);
-   g.globalAlpha=1;x+=w+12;if(x>VW-120)break}}
+ // (video page 43: the little badges for a trick's earlier landings are gone; the card names the whole trick)
  if(!P)return;
  const p=Math.max(0,tc-P.t),fade=Math.min(1,(P.end-tc)/.25),k=Math.min(1,p/.2),pop=1+.08*Math.sin(Math.min(1,p/.28)*Math.PI);
  const ok=P.ok,T=P.T;
@@ -667,7 +775,7 @@ function vdDraw(g,tc,still){
  let y=y0+36;
  const tag=P.run>=2&&ok?P.run+' in a row':'';
  if(tag){g.font='800 26px '+vdF0;const w=g.measureText(tag).width+32;g.fillStyle='#F2A600';rr(g,x0+cw-28-w,y0+26,w,46,23);g.fill();g.fillStyle='#2A1A16';g.fillText(tag,x0+cw-28-w+16,y0+58)}
- const px=fitText(g,T.title,cw-64-(tag?190:0),78,40);
+ const px=fitText(g,T.title,cw-64-(tag?190:0),78,26);   // (26: "Hanging → base cup → small cup!" ran off the card at 40)
  g.fillStyle=ok?'#D3361F':'#2A1A16';y+=px*.95;g.fillText(T.title,x0+32,y);
  if(hasSub){fitText(g,T.sub,cw-64,34,22,700);g.fillStyle='#6B5B55';y+=50;g.fillText(T.sub,x0+32,y)}
  if(P.st.length){y+=30;const n=P.st.length,gap=12,w=(cw-64-gap*(n-1))/n;
@@ -1130,10 +1238,26 @@ function veSeek(v, t) {
     v.currentTime = t;
   });
 }
+// the picture after a seek, its pixels W x H (video page 43). Safari can say a seek is done a moment before its picture changes, and a
+// drawing then is the last frame again. So pixels that are the last read's, to the byte, are drawn again until they change, for up to
+// 0.2 s. Where that has never once helped (Chrome), it stops asking. A first read at a size has nothing to go by: it waits a little.
+const VE_PIC = {d: null, W: 0, H: 0, clip: '', t: -9, helped: 0, vain: 0, n: 0};
+async function vePic(v, g, W, H) {
+  const M = VE_PIC, clip = v.currentSrc || v.src, t = v.currentTime, wait = ms => new Promise(r => setTimeout(r, ms));
+  const draw = () => { g.drawImage(v, 0, 0, W, H); return g.getImageData(0, 0, W, H).data };
+  const same = d => { for (let i = 0; i < d.length; i++) if (d[i] !== M.d[i]) return false; return true };
+  let d = draw(); M.n++;
+  if (!M.d || M.W !== W || M.H !== H || M.clip !== clip) { await wait(80); d = draw() }
+  else if (Math.abs(t - M.t) > 0.7 / (typeof VD !== 'undefined' && VD.fps || 30) && (M.helped || M.vain < 3) && same(d)) {
+    let k = 0; for (; k < 12; k++) { await wait(16); d = draw(); if (!same(d)) break }
+    if (k < 12) M.helped++; else M.vain++;
+  }
+  M.d = d.slice(); M.W = W; M.H = H; M.clip = clip; M.t = t;
+  return d;
+}
 async function veGrab(v, t, W, H) {
   if (!(await veSeek(v, t))) return null;
-  veG.drawImage(v, 0, 0, W, H);
-  return veLift(veG.getImageData(0, 0, W, H).data);
+  return veLift(await vePic(v, veG, W, H));
 }
 async function vdEnded(v, a, b, said) {
   if (!(b - a >= VE_MIN_WIN)) return {end: '?', conf: 0, why: 'a window under 0.15 s'};
@@ -1547,8 +1671,7 @@ async function vsGrab(v, t, W, H) {
   if (!vsCv) { vsCv = document.createElement('canvas'); vsG = null }
   if (vsCv.width !== W || vsCv.height !== H || !vsG) { vsCv.width = W; vsCv.height = H; vsG = vsCv.getContext('2d', {willReadFrequently: true}) }
   if (!(await veSeek(v, t))) return null;
-  vsG.drawImage(v, 0, 0, W, H);
-  const d = vsG.getImageData(0, 0, W, H).data; return typeof veLift === 'function' ? veLift(d) : d;
+  const d = await vePic(v, vsG, W, H); return typeof veLift === 'function' ? veLift(d) : d;
 }
 // the ken's axes at replay time tms (ms from its start): {X, Z} (x100, as sent), or null past its ends
 function vsAxesAt(rp, tms) {
@@ -2188,6 +2311,59 @@ function vtAlign(rep, hit) {
   const cR = S.rel >= 0 && S.rel < S.land ? k0 + S.rel / 1000 : null, cL = cR != null ? hit : null;
   return {k0, c0: k0 + P[0][0] / 1000, c1: k0 + P[P.length - 1][0] / 1000, cR, cL, fly: cR != null && cL - cR >= 0.08};
 }
+// ---- a trick of more than one landing (hanging, base cup, big cup; video page 43). Ishi's tracker works out the last toss alone, and has the
+// tama hanging where it sat in a cup before that, so the replay and the trail had only the last toss. But Ishi knows those landings, the
+// cup and the moment. So the tama is put where it was: in that cup, as the ken was held, from the landing to the next toss; and each toss
+// is made to start and end where it did. What's off in a toss grows evenly through it (it comes from the speed it started with), so it's
+// taken out evenly. L: the landings before the last toss, [{t: replay ms, cup: 0 to 3, air: ms in the air, if known}].
+// Returns the replay with them in it, first: the replay ms its first toss began, and tosses: each earlier one's [start, end] (or the
+// replay as it was).
+const VT_REST = [[59.8, 117], [-60.3, 117], [0, -25.9], [0, 161.3]];   // the tama's centre in each cup and on the spike: mm along the ken's X and Z
+function vtChained(rep, L) {
+  const S = rep.sum || {}, P = rep.pts; if (!P || P.length < 4 || !(P[0].length >= 11) || !(S.rel >= 0) || !(S.land > S.rel)) return rep;
+  const K = (L || []).filter(l => l.cup >= 0 && l.cup <= 3 && l.t > P[0][0] + 80 && l.t < S.rel - 40).sort((a, b) => a.t - b.t); if (!K.length) return rep;
+  const Q = P.map(p => p.slice()), rest = (p, c) => [0, 1, 2].map(i => (VT_REST[c][0] * p[5 + i] + VT_REST[c][1] * p[8 + i]) / 100);
+  // where the toss that ended at t began: its time in the air, or back over the points in the air (a slip of 60 ms in them is the same toss)
+  const began = l => {
+    if (l.air > 0) return l.t - l.air;
+    let i = P.length - 1; while (i > 0 && P[i][0] >= l.t) i--;
+    let a = null, hold = 0; for (; i >= 0 && l.t - P[i][0] < 900; i--) { if (P[i][1] === 2 || P[i][1] === 0) { a = P[i][0]; hold = 0 } else if ((hold += P[i + 1][0] - P[i][0]) > 60) break }
+    return a == null ? l.t - 300 : a - 10;
+  };
+  const from = K.map(began), n = K.length;
+  // a toss from `a` to `b` (replay ms): its ends moved by d0 and d1 (mm), and evenly between
+  const turn = (a, b, d0, d1) => { for (const q of Q) if (q[0] >= a && q[0] <= b) { const u = (q[0] - a) / Math.max(1, b - a); for (let i = 0; i < 3; i++) q[2 + i] += d0[i] * (1 - u) + d1[i] * u; q[1] = 2 } };
+  const at = t => { let i = 0; while (i + 1 < P.length && P[i + 1][0] <= t) i++; return P[i] }, Z = [0, 0, 0];
+  const off = (t, c) => { const p = at(t), r = rest(p, c); return r.map((x, i) => x - p[2 + i]) };
+  for (let k = 0; k < n; k++) {
+    const a = from[k], b = K[k].t, next = k + 1 < n ? from[k + 1] : S.rel;
+    turn(a, b, k ? off(a, K[k - 1].cup) : Z, off(b - 12, K[k].cup));
+    for (const q of Q) if (q[0] > b && q[0] < next) { const r = rest(q, K[k].cup); for (let i = 0; i < 3; i++) q[2 + i] = r[i]; q[1] = 3 }
+  }
+  turn(S.rel, S.land, off(S.rel, K[n - 1].cup), Z);
+  return Object.assign({}, rep, {pts: Q, first: Math.max(P[0][0], from[0]), chain: n, tosses: K.map((l, k) => [from[k], l.t])});
+}
+// A tama held still at the string's end hangs straight down. In 29 of 222 replays that begin so (Dec 23) the tracker had it off to the
+// side, by 20 degrees or more, and the toss from there started in the wrong place too. So a tama that starts on the string and holds
+// still for 0.3 s (under 4 cm; one really swinging that far out would cross that in 0.1 s) is put straight under the ken, as far as the
+// string had it, and the toss from there starts there. end: the replay ms that toss ends (its first landing, or the last)
+function vtPlumb(rep, end) {
+  const P = rep.pts, S = rep.sum || {}; if (!P || P.length < 8 || !(P[0].length >= 11) || P[0][1] !== 1) return rep;
+  let k = 0; while (k < P.length && P[k][1] === 1) k++;
+  const q = P.filter((p, i) => i < k && p[0] <= P[0][0] + 300); if (k >= P.length || P[k - 1][0] - P[0][0] < 300 || q.length < 5) return rep;
+  if (Math.max(...[2, 3, 4].map(i => Math.max(...q.map(p => p[i])) - Math.min(...q.map(p => p[i])))) >= 40) return rep;
+  const from = p => { const X = [5, 6, 7].map(i => p[i] / 100), Zk = [8, 9, 10].map(i => p[i] / 100); return [0, 1, 2].map(i => -1.5 * X[i] + 120.5 * Zk[i]) };   // where the string leaves the ken
+  const arm = p => { const a = from(p); return [0, 1, 2].map(i => p[2 + i] - a[i]) }, v0 = arm(P[0]), l0 = Math.hypot(...v0); if (!(l0 > 100) || -v0[2] / l0 > Math.cos(15 * Math.PI / 180)) return rep;
+  const Q = P.map(p => p.slice()), t0 = P[k - 1][0], t1 = end != null ? end : S.land; let d = null;
+  for (let i = 0; i < k; i++) { const a = from(P[i]), l = Math.hypot(...arm(P[i])), n = [a[0], a[1], a[2] - l]; d = n.map((x, j) => x - P[i][2 + j]); for (let j = 0; j < 3; j++) Q[i][2 + j] = n[j] }
+  if (t1 > t0) for (let i = k; i < Q.length && Q[i][0] < t1; i++) { const u = (Q[i][0] - t0) / (t1 - t0); for (let j = 0; j < 3; j++) Q[i][2 + j] += d[j] * (1 - u) }
+  return Object.assign({}, rep, {pts: Q, plumb: Math.round(Math.acos(Math.max(-1, Math.min(1, -v0[2] / l0))) * 180 / Math.PI)});
+}
+// the replay as the whole trick: hanging straight, then every toss and landing (L, as vtChained's)
+function vtWhole(rep, L) { const K = (L || []).filter(l => l.cup >= 0 && l.cup <= 3 && l.t < (rep.sum || {}).rel - 40).sort((a, b) => a.t - b.t); return vtChained(vtPlumb(rep, K.length ? K[0].t : null), L) }
+// a try's landings before its last toss, on the replay's clock, from its card's steps (p.steps: clip s, words); k0: clip s at replay 0
+const VT_CUPS = ['big cup', 'small cup', 'base cup', 'spike'];
+const vtLands = (p, k0) => (p.steps || []).map(s => ({t: (s.t - k0) * 1000, cup: VT_CUPS.indexOf(s.w.split(',')[0]), air: s.air || 0}));
 // the frames to read: about VT_READ_FLY a second over the flight and VT_FLY_AROUND either side, VT_READ_ELSE elsewhere
 // (each a whole frame of the clip). A frame is shown from k/fps to (k+1)/fps: it's read at its middle and timed at its
 // start, when it was filmed. Seeking is what takes the time on a phone, so this reads what the trail needs and no more.
@@ -2552,15 +2728,34 @@ function vtFuse(o) {
   const h0 = HS.find(h => h.ok) || HS[0];
   info.flight = al.fly ? {ok: !!FL, n: (FL || h0 || {}).n || 0, rms: (FL || h0 || {}).rms, span: (FL || h0 || {}).span, vup: vup == null ? null : Math.round(vup),
     vupFit: FL ? Math.round(FL.vupFit) : null, k: FL ? FL.k : null, why: FL ? '' : (h0 && h0.why) || 'no parabola joins on', gFree: FL && FL.gFree || null, tried: HS.length} : null;
-  const flyAt = t => vtParaAt(FL.c, FL.g, t - al.cR), inFly = t => FL && t >= al.cR - 1e-9 && t <= al.cL + 1e-9;
+  // the tosses before the last (vtChained; video page 43): each its own parabola too, where one fits its frames and joins on to the
+  // finds beside it (the cup it landed in within 3 radii; where it was pulled from, moving fast, within 6)
+  const EX = [];
+  for (const q of rep.tosses || []) {
+    const a = al.k0 + q[0] / 1000, b = al.k0 + q[1] / 1000; if (!(b - a >= 0.12) || !finds) continue;
+    const by = (t, d) => finds.filter(f => d < 0 ? f.t < a + 1e-6 && f.t > a - 0.12 : f.t > b - 1e-6 && f.t < b + 0.12).sort((p, r) => Math.abs(p.t - t) - Math.abs(r.t - t))[0];
+    const f0 = by(a, -1), f1 = by(b, 1); let best = null, bc = Infinity;
+    for (const h of vtFlight(frames, a, b, g, r0, s, null, KS)) {
+      if (!h.ok || (!f0 && !f1 && h.n < 6)) continue;
+      const p0 = vtParaAt(h.c, h.g, 0), p1 = vtParaAt(h.c, h.g, b - a), d0 = f0 ? Math.hypot(f0.x - p0[0], f0.y - p0[1]) / r0 : 0, d1 = f1 ? Math.hypot(f1.x - p1[0], f1.y - p1[1]) / r0 : 0;
+      if (d0 > 6 || d1 > 3) continue;
+      const c = d0 / 6 + d1 / 3 - 0.3 * h.n; if (c < bc) { bc = c; best = h }
+    }
+    if (best) { EX.push({a, b, c: best.c, g: best.g, n: best.n}); finds = finds.filter(f => f.t < a - 1e-6 || f.t > b + 1e-6) }
+  }
+  info.earlier = EX.map(e => e.n);
+  const exAt = t => EX.find(e => t >= e.a - 1e-9 && t <= e.b + 1e-9);
+  const flyAt = t => { const e = exAt(t); return e ? vtParaAt(e.c, e.g, t - e.a) : vtParaAt(FL.c, FL.g, t - al.cR) }, inFly = t => !!exAt(t) || !!FL && t >= al.cR - 1e-9 && t <= al.cL + 1e-9;
   // the anchors: the finds, and the flight sampled a frame apart (its ends exactly)
   const flightAnchors = () => {
-    const out = [];
-    if (!FL) return out;
-    const ts = [al.cR];
-    for (let k = Math.ceil(al.cR * fps); k / fps < al.cL; k++) if (k / fps > al.cR) ts.push(k / fps);
-    ts.push(al.cL);
-    for (const t of ts) { const p = flyAt(t); out.push({t, x: p[0], y: p[1], w0: 1, k: 'p'}) }
+    const out = [], one = (a, b) => {
+      const ts = [a];
+      for (let k = Math.ceil(a * fps); k / fps < b; k++) if (k / fps > a) ts.push(k / fps);
+      ts.push(b);
+      for (const t of ts) { const p = flyAt(t); out.push({t, x: p[0], y: p[1], w0: 1, k: 'p'}) }
+    };
+    for (const e of EX) one(e.a, e.b);
+    if (FL) one(al.cR, al.cL);
     return out;
   };
   let A = finds.map(f => ({t: f.t, x: f.x, y: f.y, w0: 1, k: 'v'})).concat(flightAnchors()).sort((p, q) => p.t - q.t);
@@ -2706,8 +2901,7 @@ function vtFps(buf, hdr) {
 let vtCv = null, vtG = null;
 async function vtGrab(v, t, W, H) {
   if (!(await veSeek(v, t))) return null;
-  vtG.drawImage(v, 0, 0, W, H);
-  const d = vtG.getImageData(0, 0, W, H).data; return typeof veLift === 'function' ? veLift(d) : d;
+  const d = await vePic(v, vtG, W, H); return typeof veLift === 'function' ? veLift(d) : d;
 }
 // the page can follow the tama: the replays come from the page that hosts this, and video_end.js is here
 const vdTrailOk = () => typeof VDH !== 'undefined' && typeof VDH.replay === 'function' && typeof veSeek === 'function' && typeof veMasks === 'function';
@@ -2723,7 +2917,7 @@ async function vdLight(tok) {
   const sc = Math.min(1, 360 / Math.min(vw, vh)), W = Math.round(vw * sc), H = Math.round(vh * sc); VE_LIGHT = null; VE_WALL = 0; VD.contest = null;
   if (!vtCv) vtCv = document.createElement('canvas');
   if (vtCv.width !== W || vtCv.height !== H || !vtG) { vtCv.width = W; vtCv.height = H; vtG = vtCv.getContext('2d', {willReadFrequently: true}) }
-  const F = vtFinder(W, H), raw = [], as = [], grab = async t => { if (!(await veSeek(v, t))) return null; vtG.drawImage(v, 0, 0, W, H); return vtG.getImageData(0, 0, W, H).data };
+  const F = vtFinder(W, H), raw = [], as = [], grab = async t => { if (!(await veSeek(v, t))) return null; return vePic(v, vtG, W, H) };
   for (const t of vtLearnTimes(VD.plan.map(p => ({h: p.h, k: p.a.k})), VD.dur)) { const px = await grab(t); if (tok !== VD.tok) return null; if (px) { raw.push(px.slice()); as.push(veLift(px)) } }
   try { F.learn(as) } catch (e) {}
   if (F.want) {
@@ -2774,7 +2968,10 @@ async function vdTrailRun(tok, prog) {
     if (p.h == null) continue;
     let r = null;
     try { r = await VDH.replay(p.a.id, p.a.t) } catch (e) { r = null }   // (the page's replay; its points are shared: read only)
-    if (r && r.sum && r.sum.land >= 0 && Array.isArray(r.pts) && r.pts.length >= 4) L.push({p, r, al: vtAlign(r, p.h)});
+    if (r && r.sum && r.sum.land >= 0 && Array.isArray(r.pts) && r.pts.length >= 4) {
+      try { r = vtWhole(r, vtLands(p, p.h - r.sum.land / 1000)) } catch (e) {}   // video page 43: with the landings before its last
+      L.push({p, r, al: vtAlign(r, p.h)});
+    }
   }
   if (tok !== VD.tok) return -1;
   if (!L.length) return 0;
@@ -2795,7 +2992,7 @@ async function vdTrailRun(tok, prog) {
   for (let i = 0; i < L.length; i++) {
     const T = L[i], al = T.al;
     if (prog) prog(i, L.length);
-    const ts = vtTimes(Math.max(0, al.c0 - VT_PRE), Math.min(VD.dur - 0.02, al.c1 + VT_POST), fps, al.cR, al.cL), frames = [];
+    const ts = vtTimes(Math.max(0, al.c0 - VT_PRE), Math.min(VD.dur - 0.02, al.c1 + VT_POST), fps, T.r.first != null ? al.k0 + T.r.first / 1000 : al.cR, al.cL), frames = [];
     for (const t of ts) {
       const px = await vtGrab(v, Math.min(VD.dur - 0.01, t + 0.5 / fps), W, H);
       if (tok !== VD.tok) return -1;
@@ -2914,7 +3111,7 @@ function vdTrailDraw(g, tc) {
   }
   g.restore();
 }
-if (typeof module !== 'undefined') module.exports = {vtOn, vtLearnTimes, vtClipScale, vtMed, vtAt, vtAlign, vtTimes, vtStandIn, vtR0, vtPara, vtParaAt, vtParaFree, vtFlight, vtChain, vtKenFit, vtModel, vtFuse, vtFps, VT_LONG};
+if (typeof module !== 'undefined') module.exports = {vtChained, vtPlumb, vtWhole, vtLands, vtOn, vtLearnTimes, vtClipScale, vtMed, vtAt, vtAlign, vtTimes, vtStandIn, vtR0, vtPara, vtParaAt, vtParaFree, vtFlight, vtChain, vtKenFit, vtModel, vtFuse, vtFps, VT_LONG};
 
 (async()=>{
  try{DATA=await vdData()}catch(e){DATA=null}
