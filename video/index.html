@@ -6,7 +6,7 @@
 <meta name="format-detection" content="telephone=no">
 <meta name="robots" content="noindex">
 <title>SmartDama video</title>
-<!-- The video page (page build 48, question 51). SmartDama's dashboard opens it with its tries in
+<!-- The video page (page build 49, question 51). SmartDama's dashboard opens it with its tries in
      the link (after the #, so they never leave the phone). It's on HTTPS so it can offer the phone's share
      sheet: Save Video, TikTok, Messages. The video is made here, on the phone, with video_core.js. -->
 <style>
@@ -3470,10 +3470,14 @@ async function vfFile(f,E,G,ts,desc,col,A,len){
  const tv=b=>trak(1,[0,0],[...vfU(VW*65536),...vfU(VH*65536)],T0>0?[[t0,4294967295],[ml-t0,D]]:[[ml,D]],ts,end-T0,'vide',vfB('vmhd',[0,0,0,1],vfZ(8)),
   vfB('avc1',vfZ(6),[0,1],vfZ(16),vfH(VW),vfH(VH),[0,72,0,0,0,72,0,0],vfZ(4),[0,1],vfZ(32),[0,24,255,255],vfB('avcC',desc),...nclx),
   [stts(dur),...(shuffled?[(R=>vfB('ctts',vfZ(4),vfU(R.length/2),vfN(R)))(vfRuns(cts))]:[]),vfB('stss',vfZ(4),vfU(keys.length),vfN(keys)),stsc(vn),vfB('stsz',vfZ(8),vfU(E.length),vfN(E.map(e=>e.n))),stco(VC,b)]);
+ // The sound's first 2,112 samples are the encoder's run-in, and its edit list starts after them (au). An iPhone takes them off by itself where a
+ // file doesn't say that it has them listed, so they went twice, and a finished video had its sound 44 ms early there (page 48, measured). These
+ // two tables, as Apple's own files have them, say so: each packet needs the one before it (roll, one back).
+ const RL=[114,111,108,108],roll=n=>[vfB('sgpd',[1,0,0,0],RL,vfU(2),vfU(1),[255,255]),vfB('sbgp',vfZ(4),RL,vfU(1),vfU(n),vfU(1))];
  const ta=b=>{const sr=VD_SRS[A.fi],td=P.map((s,i)=>(i+1<P.length?P[i+1][2]:P[0][2]+am)-s[2]),al=Math.max(1,Math.min(ml-Math.round(aw*MT),Math.round((am-au)/A.ts*MT)));
   return trak(2,[1,0],vfZ(8),aw?[[Math.round(aw*MT),4294967295],[al,0]]:[[al,au]],A.ts,am,'soun',vfB('smhd',vfZ(8)),
    vfB('mp4a',vfZ(6),[0,1],vfZ(8),[0,A.ch,0,16],vfZ(4),vfH(sr),[0,0],vfB('esds',vfZ(4),[3,25,0,0,0,4,17,64,21,0,0,0],vfZ(8),[5,2,16|A.fi>>1,(A.fi&1)<<7|A.ch<<3,6,1,2])),
-   [stts(td),stsc(an),vfB('stsz',vfZ(8),vfU(P.length),vfN(P.map(p=>p[1]))),stco(AC,b)])};
+   [...roll(P.length),stts(td),stsc(an),vfB('stsz',vfZ(8),vfU(P.length),vfN(P.map(p=>p[1]))),stco(AC,b)])};
  const ft=vfB('ftyp',[...'mp42'].map(c=>c.charCodeAt(0)),vfZ(4),[...'mp42isomavc1'].map(c=>c.charCodeAt(0)));
  const mv=b=>vfB('moov',vfB('mvhd',vfZ(4),vfU(made),vfU(made),vfU(MT),vfU(ml),[0,1,0,0,1,0],vfZ(10),MX,vfZ(24),vfU(3)),tv(b),...(A?[ta(b)]:[]));
  const head=ft.length+mv(0).length+8;if(head+o>4e9)throw vfNo('too big a video');
