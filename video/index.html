@@ -6,7 +6,7 @@
 <meta name="format-detection" content="telephone=no">
 <meta name="robots" content="noindex">
 <title>SmartDama video</title>
-<!-- The video page (page build 43, question 51). SmartDama's dashboard opens it with its tries in
+<!-- The video page (page build 44, question 51). SmartDama's dashboard opens it with its tries in
      the link (after the #, so they never leave the phone). It's on HTTPS so it can offer the phone's share
      sheet: Save Video, TikTok, Messages. The video is made here, on the phone, with video_core.js. -->
 <style>
@@ -571,6 +571,7 @@ function vdSeatSave(){try{sessionStorage.setItem('sd.vd-seat',JSON.stringify({si
 function vdSeatRestore(){VD.seats=new Map();VD.chk=new Set();try{const o=JSON.parse(sessionStorage.getItem('sd.vd-seat')||'null');
  if(o&&o.sig===vdSig(VD.f)){if(Array.isArray(o.S))VD.seats=new Map(o.S);if(Array.isArray(o.C))VD.chk=new Set(o.C)}}catch(e){}}   // and the ticks (page build 65)
 function vdReady(){
+ VD.noTrail=false;VD.mk=[];                             // a clip starts with its trail, and with no video made
  const L=VD.plan,n=L.length,ok=L.filter(p=>p.ok).length;
  if(!n){
   const why=VDH.noneWhy&&VDH.noneWhy(VD.B0,VD.dur);
@@ -750,7 +751,7 @@ function fitText(g,s,w,px,min,wt){let p=px;while(p>min){g.font=(wt||900)+' '+p+'
 function vdDraw(g,tc,still){
  const v=$('vd-clip');vdF0=vdF0||getComputedStyle(document.body).fontFamily;
  vdFrame(g,v);
- if(typeof vdTrailDraw==='function')vdTrailDraw(g,tc);   // page build 65: the tama's trail, under the cards
+ if(typeof vdTrailDraw==='function'&&!VD.noTrail)vdTrailDraw(g,tc);   // page build 65: the tama's trail, under the cards (video page 44: unless it's hidden)
  g.textBaseline='alphabetic';g.textAlign='left';
  // the name, top left; the tally, top right
  g.font='900 34px '+vdF0;const nw=g.measureText('SmartDama').width;
@@ -868,8 +869,25 @@ async function vdLead(v){
 }
 // no share sheet here: a download. On an iPhone it goes to Files; the way on to Photos, shown the way the phone shows it
 function vdSaveLink(name){
- vdAct([['Save',()=>{if(IOS)$('vd-note').innerHTML='<span class="vd-path">'+VD_FOLDER+'Files<b>›</b>'+VD_SHARE+'<b>›</b>Save Video</span>'},0,{url:VD.outUrl,name},VD_FOLDER],['Re-record',vdMake,1]]);
+ vdAct([['Save',()=>{if(IOS)$('vd-note').innerHTML='<span class="vd-path">'+VD_FOLDER+'Files<b>›</b>'+VD_SHARE+'<b>›</b>Save Video</span>'},0,{url:VD.outUrl,name},VD_FOLDER],['Re-record',vdMake,1],...vdTrailBtn()]);
  $('vd-note').textContent='';
+}
+// Video page 44: the finished video without the tama's trail, everything else as it was ("keep all the good enhancements but just hide the
+// trail"). The trail is drawn into the video, so it's made once more without it, as long as the clip takes. Each of the two is kept
+// (VD.mk), so once both are made the other is a tap away.
+function vdTrailBtn(){return VD.trail&&VD.trail.size?[[VD.noTrail?'Show trail':'Hide trail',vdTrailTap,1]]:[]}
+function vdTrailTap(){if(VD.busy)return;VD.noTrail=!VD.noTrail;const m=VD.mk&&VD.mk[VD.noTrail?1:0];if(m)vdDone(m);else vdMake()}
+function vdDone(blob){                               // a finished video, on show, with its buttons
+ VD.out=blob;if(VD.outUrl)URL.revokeObjectURL(VD.outUrl);VD.outUrl=URL.createObjectURL(blob);
+ const ext=/webm/.test(blob.type)?'webm':'mp4',o=$('vd-out');o.src=VD.outUrl;o.hidden=false;$('vd-cv').hidden=true;
+ const d=new Date(VD.B-(VDH.off()||{d:0}).d),pad=x=>String(x).padStart(2,'0');
+ const name='SmartDama '+d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+pad(d.getMinutes())+'.'+ext;
+ vdSay('Your video is ready',(blob.size/1e6).toFixed(1)+' MB · '+VD.dur.toFixed(0)+' s');
+ const file=new File([blob],name,{type:(blob.type||'video/mp4').split(';')[0]});
+ let share=false;try{share=!!(navigator.canShare&&navigator.share&&navigator.canShare({files:[file]}))}catch(e){}
+ // Share opens the phone's share sheet: Messages, TikTok and Save Video, with their own icons
+ if(share)vdAct([['Share',()=>vdShare(file,name),0,null,VD_SHARE],['Re-record',vdMake,1],...vdTrailBtn()]);
+ else vdSaveLink(name);
 }
 async function vdShare(file,name){
  try{await navigator.share({files:[file]})}
@@ -888,7 +906,7 @@ async function vdMake(){
   src.connect(dl);dl.connect(rg);rg.connect(dest);src.connect(ac.destination);src.connect(an);an.connect(g0);g0.connect(ac.destination);
   VD.ac=ac;VD.src=src;VD.dest=dest;VD.dl=dl;VD.rg=rg;VD.an=an}
   VD.ac.resume().catch(()=>{})}catch(e){}
- vdAct([['Stop',()=>{VD.stop=true},1]]);vdSay('Adding the cards…','');$('vd-note').textContent='';vdProg(0);
+ vdAct([['Stop',()=>{VD.stop=true},1]]);vdSay(VD.noTrail?'Taking the trail out…':'Adding the cards…','');$('vd-note').textContent='';vdProg(0);
  $('vd-out').hidden=true;cv.hidden=false;
  try{
   await first;v.pause();
@@ -924,17 +942,8 @@ async function vdMake(){
   for(const t of stream.getVideoTracks())t.stop();
   if(VD.stop){VD.busy=false;vdReady();if(VD.closeAfter){VD.closeAfter=false;vdClose()}return}
   vdProg(null);
-  const blob=new Blob(chunks,{type:rec.mimeType||type||'video/mp4'}),ext=/webm/.test(blob.type)?'webm':'mp4';
-  VD.out=blob;if(VD.outUrl)URL.revokeObjectURL(VD.outUrl);VD.outUrl=URL.createObjectURL(blob);
-  const o=$('vd-out');o.src=VD.outUrl;o.hidden=false;cv.hidden=true;
-  const d=new Date(VD.B-(VDH.off()||{d:0}).d),pad=x=>String(x).padStart(2,'0');
-  const name='SmartDama '+d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+pad(d.getMinutes())+'.'+ext;
-  vdSay('Your video is ready',(blob.size/1e6).toFixed(1)+' MB · '+VD.dur.toFixed(0)+' s');
-  const file=new File([blob],name,{type:(blob.type||'video/mp4').split(';')[0]});
-  let share=false;try{share=!!(navigator.canShare&&navigator.share&&navigator.canShare({files:[file]}))}catch(e){}
-  // Share opens the phone's share sheet: Messages, TikTok and Save Video, with their own icons
-  if(share)vdAct([['Share',()=>vdShare(file,name),0,null,VD_SHARE],['Re-record',vdMake,1]]);
-  else vdSaveLink(name);
+  const blob=new Blob(chunks,{type:rec.mimeType||type||'video/mp4'});
+  (VD.mk=VD.mk||[])[VD.noTrail?1:0]=blob;vdDone(blob);
  }catch(e){
   vdWake(false);vdProg(null);
   if(VD.stop){VD.busy=false;vdReady();if(VD.closeAfter){VD.closeAfter=false;vdClose()}return}
