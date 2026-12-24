@@ -6,7 +6,7 @@
 <meta name="format-detection" content="telephone=no">
 <meta name="robots" content="noindex">
 <title>SmartDama video</title>
-<!-- The video page (page build 46, question 51). SmartDama's dashboard opens it with its tries in
+<!-- The video page (page build 47, question 51). SmartDama's dashboard opens it with its tries in
      the link (after the #, so they never leave the phone). It's on HTTPS so it can offer the phone's share
      sheet: Save Video, TikTok, Messages. The video is made here, on the phone, with video_core.js. -->
 <style>
@@ -466,11 +466,15 @@ function vdStats(k,air,sp,pg){                       // a card's numbers (a miss
 // first. A landing beats any try that didn't land; among landings the harder trick wins (the register's ids run from
 // Big cup up; 0 is a landing with no trick named), then more in a row; with no landing, a bounce-out beats a miss, the
 // harder cup first (big, small, base, spike). A drop from a hand isn't a try (tr -1). Equals: the first.
+// Video page 47 (Dec 24, "The card is incomplete compared to the actual log": four catches in a row have no name, so the clip opened on the
+// two before them): first how many cups in a row the trick landed in, a named one past the four single catches counting two more.
 function vdBest(L){
  let best=null,bs=null;
  for(const p of L){
-  const a=p.a,s=a.tr<0?[0,0,0]:a.k==1?[2,a.tr||0,a.reps||0]:a.k==4?[1,a.cup>=0&&a.cup<=3?a.cup+1:0,0]:[0,0,0];
-  if(!bs||s[0]>bs[0]||(s[0]==bs[0]&&(s[1]>bs[1]||(s[1]==bs[1]&&s[2]>bs[2])))){best=p;bs=s}
+  const a=p.a,n=Math.max((a.stp||p.steps||[]).length+1,a.reps||0)+(a.tr>4?2:0);
+  const s=a.tr<0?[0,0,0,0]:a.k==1?[2,n,a.tr||0,a.reps||0]:a.k==4?[1,a.cup>=0&&a.cup<=3?a.cup+1:0,0,0]:[0,0,0,0];
+  let d=0;for(let i=0;bs&&i<4&&!d;i++)d=s[i]-bs[i];
+  if(!bs||d>0){best=p;bs=s}
  }
  return best;
 }
@@ -480,7 +484,7 @@ function vdPlan(items,B,dur){
  return L.map(a=>{
   run=a.k==1?run+1:0;
   const t=(a.t-B)/1000,h=a.hit!=null?(a.hit-B)/1000:null,steps=[];
-  for(const[dt,w]of a.stp||[]){const ts=t-dt/1000;if(ts>t-6&&ts<t-.1)steps.push({t:ts,w})}
+  for(const[dt,w]of a.stp||[]){const ts=t-dt/1000;if(ts>t-40&&ts<t-.1)steps.push({t:ts,w})}   // (6 s up to page 46: a trick can rest in a cup now, stand build 69)
   steps.sort((x,y)=>x.t-y.t);
   return{a,t,h,T:a.seatWords||{title:a.title,sub:a.sub},st:vdStats(a.k,a.air,a.sp,a.pg),run,steps,ok:a.k==1,seed:(a.id*2654435761)>>>0};   // page build 65: the video's seat
  }).map((p,i,P)=>{                                  // a card stays until the next try begins (its first step), 2.6 s at most
@@ -581,7 +585,10 @@ async function vdStill(tok){
  try{await v.play();v.pause();const p=vdBest(VD.plan);v.currentTime=p?Math.min(Math.max(vdTv(p.t+.15),0),VD.len-.05):0;
   await new Promise(r=>{const t=setTimeout(r,1500);v.addEventListener('seeked',()=>{clearTimeout(t);r()},{once:true})})}catch(e){}
  if(tok!==VD.tok)return;
- vdDraw(g,vdTr(v.currentTime),true);
+ const at=v.currentTime;vdDraw(g,vdTr(at),true);
+ // video page 47: Safari can still hand over the picture from before the seek for a moment, and the clip opened with a landing's card over
+ // another moment. So it's drawn again once the picture has had time to come, while nothing else has moved the clip.
+ for(const ms of[120,300,700])setTimeout(()=>{if(tok===VD.tok&&v.paused&&Math.abs(v.currentTime-at)<.001)vdDraw(g,vdTr(at),true)},ms);
 }
 function vdReplan(){
  for(const a of VD.atts){const q=VD.seats.get(vdSeatKey(a));if(q){a.seat=q.seat;if(q.words)a.seatWords=q.words}}   // page build 65
@@ -775,6 +782,17 @@ function vdFrame(g,v){
 function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
 let vdF0=null;
 function fitText(g,s,w,px,min,wt){let p=px;while(p>min){g.font=(wt||900)+' '+p+'px '+vdF0;if(g.measureText(s).width<=w)break;p-=2}return p}
+// a card's title in as many lines as it needs, broken before an arrow (video page 47: "Hanging → small cup → big cup → small cup → big cup!"
+// ran off the card): one line while it's 46 px or more, then two, three... Returns its size and its lines
+function vdTitle(g,s,w){
+ const W=s.split(' → ').map((x,i)=>i?'→ '+x:x);
+ for(const[n,hi,lo]of[[1,78,46],[2,58,40],[3,50,36],[4,42,30],[9,34,22]])for(let px=hi;px>=lo;px-=2){
+  g.font='900 '+px+'px '+vdF0;const L=[];let ok=true;
+  for(const x of W){const t=L.length?L[L.length-1]+' '+x:x;if(L.length&&g.measureText(t).width<=w)L[L.length-1]=t;else L.push(x);if(g.measureText(L[L.length-1]).width>w)ok=false}
+  if(ok&&L.length<=n)return{px,L};
+ }
+ return{px:fitText(g,s,w,46,22),L:[s]};
+}
 function vdDraw(g,tc,still){
  const v=$('vd-clip');vdF0=vdF0||getComputedStyle(document.body).fontFamily;
  vdFrame(g,v);
@@ -796,15 +814,14 @@ function vdDraw(g,tc,still){
  const ok=P.ok,T=P.T;
  if(ok&&p<1.3)vdConfetti(g,P,p);
  g.save();g.globalAlpha=fade;
- const cw=VW-56,x0=28,hasSub=!!T.sub,ch=36+74+(hasSub?50:0)+(P.st.length?114:0)+34,y0=VH-60-ch+(1-k)*60;
+ const cw=VW-56,x0=28,hasSub=!!T.sub,tag=P.run>=2&&ok?P.run+' in a row':'',{px,L}=vdTitle(g,T.title,cw-64-(tag?190:0)),lh=Math.round(px*1.12),th=L.length>1?lh*L.length+2:74;
+ const ch=36+th+(hasSub?50:0)+(P.st.length?114:0)+34,y0=VH-60-ch+(1-k)*60;
  g.translate(VW/2,y0+ch/2);g.scale(pop,pop);g.translate(-VW/2,-(y0+ch/2));
  g.shadowColor='rgba(90,12,0,.35)';g.shadowBlur=28;g.shadowOffsetY=10;
  g.fillStyle='rgba(255,253,251,.96)';rr(g,x0,y0,cw,ch,40);g.fill();g.shadowColor='transparent';
  let y=y0+36;
- const tag=P.run>=2&&ok?P.run+' in a row':'';
  if(tag){g.font='800 26px '+vdF0;const w=g.measureText(tag).width+32;g.fillStyle='#F2A600';rr(g,x0+cw-28-w,y0+26,w,46,23);g.fill();g.fillStyle='#2A1A16';g.fillText(tag,x0+cw-28-w+16,y0+58)}
- const px=fitText(g,T.title,cw-64-(tag?190:0),78,26);   // (26: "Hanging → base cup → small cup!" ran off the card at 40)
- g.fillStyle=ok?'#D3361F':'#2A1A16';y+=px*.95;g.fillText(T.title,x0+32,y);
+ g.font='900 '+px+'px '+vdF0;g.fillStyle=ok?'#D3361F':'#2A1A16';y+=px*.95;L.forEach((s,i)=>g.fillText(s,x0+32,y+i*lh));y+=(L.length-1)*lh;
  if(hasSub){fitText(g,T.sub,cw-64,34,22,700);g.fillStyle='#6B5B55';y+=50;g.fillText(T.sub,x0+32,y)}
  if(P.st.length){y+=30;const n=P.st.length,gap=12,w=(cw-64-gap*(n-1))/n;
   P.st.forEach((s,i)=>{const xx=x0+32+i*(w+gap);g.fillStyle='#FFF0E8';rr(g,xx,y,w,84,20);g.fill();
@@ -1036,10 +1053,14 @@ const VE_MEM = {clip: '', rs: [], still: null};                  // what this cl
 // whether the grey rule does in that light; if not, lo and hi: the tama's brightness}. null: as the rules were made
 let VE_LIGHT = null;
 // VE_WALL: which edge of the picture says how much colour the wall has, in the clip that's open: 0 the more coloured one, 1 the less (vdLight:
-// the one with which the finder sees the tama fall)
+// the one with which the finder sees the tama fall); 2: no wall, a dark backdrop (Dec 24). Filmed in front of a black curtain, 95 pixels in
+// 100 are dark in good light too, and the lift above turned a tama of 150 to 170 white. So those frames stay as they were filmed. And the
+// tama there is grey down low and yellower up by the lamp (its colours 0.04 to 0.21 apart), with no wall to take for it: VE_SAT_DARK
 let VE_WALL = 0;
+const VE_SAT_DARK = 0.26;
 function veLift(px) {
   if (VE_LIGHT) { const [a, b, c] = VE_LIGHT.g; for (let i = 0; i < px.length; i += 4) { px[i] *= a; px[i + 1] *= b; px[i + 2] *= c } return px }
+  if (VE_WALL === 2) return px;
   const h = new Uint32Array(256); let n = 0, c = 0, q = 255;
   for (let i = 0; i < px.length; i += 92) { h[Math.max(px[i], px[i + 1], px[i + 2])]++; n++ }
   for (; q > 0; q--) { c += h[q]; if (c >= 0.05 * n) break }
@@ -1050,6 +1071,7 @@ function veLift(px) {
 }
 // the wall's share of colour (its spread over its brightest), at the frame's edges: the grey to stay under
 function veSat(px, W, H) {
+  if (VE_WALL === 2) return VE_SAT_DARK;
   // Dec 23: at the left edge too, and the more coloured of the two counts. Filmed the other way round, the right edge was the white
   // door, and the tama fell outside the grey: 14 of 129 filmed tries, mirrored, were read wrong.
   const side = (x0, x1) => {
@@ -1857,6 +1879,7 @@ const VB_GREY = 0.85, VB_GREY_LO = 0.7, VB_USUAL = [0.03, 0.2], VB_MIN = 1.3, VB
 
 // the wall's share of colour (its spread over its brightest), at the frame's edges: the grey to stay under
 function vtSat(px, W, H) {
+  if (typeof VE_WALL !== 'undefined' && VE_WALL === 2) return VE_SAT_DARK;   // a dark backdrop: no wall to stay under (video_end.js)
   // Dec 23: at the left edge too, and the more coloured of the two counts. Filmed the other way round, the right edge was the white
   // door, and the tama fell outside the grey: 14 of 129 filmed tries, mirrored, were read wrong.
   const side = (x0, x1) => {
@@ -2210,6 +2233,7 @@ function vtFinder(W, H) {
       if (sv.length >= 50) {
         sv.sort((p, q) => p - q); mv.sort((p, q) => p - q);
         F.capSat = Math.max(0.06, sv[Math.floor(0.5 * sv.length)] + VT_CAP_SAT);
+        if (typeof VE_WALL !== 'undefined' && VE_WALL === 2) F.capSat = 0;     // (nor any wall to keep out by the tama's own share)
         F.capMx = Math.min(VT_GREY_HI, Math.max(150, mv[Math.floor(0.9 * mv.length)] + VT_CAP_MX));
       }
     }
@@ -2949,6 +2973,11 @@ const vdTrailOk = () => typeof VDH !== 'undefined' && typeof VDH.replay === 'fun
 // the finder for this clip, learned once: the tama's size and, where the grey rule isn't sure of itself, the light and the wall, from
 // three frames of up to 5 flights (5 more if that doesn't settle it). It sets VE_LIGHT, so it runs before anything else reads the
 // clip's frames for the tama. Returns the finder (F.sure: whether it can be trusted to see the tama here), or null.
+// a dark backdrop, as filmed: over half the picture under 70 in most of the frames (a black curtain; 0.75 to 0.95 there, 0.2 or less in a room)
+function vtBackdrop(frames) {
+  const q = frames.map(p => { let n = 0, k = 0; for (let i = 0; i < p.length; i += 92, n++) if (Math.max(p[i], p[i + 1], p[i + 2]) < 70) k++; return k / Math.max(1, n) }).sort((a, b) => a - b);
+  return q.length > 0 && q[q.length >> 1] > 0.5;
+}
 async function vdLight(tok) {
   const v = $('vd-clip'), vw = v.videoWidth, vh = v.videoHeight, clip = v.currentSrc || v.src; if (!vw || !vh || typeof vtFinder !== 'function' || !vdTrailOk()) return null;
   if (VD.finder && VD.finder.clip === clip) return VD.finder.F;
@@ -2958,7 +2987,9 @@ async function vdLight(tok) {
   const F = vtFinder(W, H), raw = [], as = [], grab = async t => { if (!(await veSeek(v, t))) return null; return vePic(v, vtG, W, H) };
   for (const t of vtLearnTimes(VD.plan.map(p => ({h: p.h, k: p.a.k})), VD.dur)) { const px = await grab(t); if (tok !== VD.tok) return null; if (px) { raw.push(px.slice()); as.push(veLift(px)) } }
   try { F.learn(as) } catch (e) {}
-  if (F.want) {
+  // (Dec 24: always in front of a dark backdrop: the grey rule can be sure of itself on the brightened frames with only the tama's shaded side)
+  const dark = vtBackdrop(raw), want = F.want;
+  if (want || dark) {
     // each flight's middle: five frames 0.05 s apart (0.033 in a short one) of the first five flights, three over the same time of the next
     const L = VD.plan.filter(p => p.h != null && p.a.air >= 200 && p.h - p.a.air / 2000 - 0.1 > 0 && p.h < VD.dur), order = [], fly = [], five = [], fps = VD.fps || 30;
     for (const n of [5, 12]) { const m = Math.min(n, L.length); for (let i = 0; i < m; i++) { const p = L[Math.round(i * (L.length - 1) / Math.max(1, m - 1))]; if (!order.includes(p)) order.push(p) } }
@@ -2968,22 +2999,25 @@ async function vdLight(tok) {
         for (const k of a ? [-2, 0, 2] : [-2, -1, 0, 1, 2]) { const q = await grab(m + k * dt); if (tok !== VD.tok) return null; if (q) { px.push(q.slice()); t.push(Math.floor((m + k * dt) * fps + 1e-3) / fps) } }
         if (px.length === (a ? 3 : 5)) { fly.push({dt: 2 * dt, px: a ? px : [px[0], px[2], px[4]]}); if (!a) five.push({px, t}) }
       }
-      if (!fly.length) break;
+      if (!fly.length || !want) break;
       try { F.learnLight(raw.map(p => p.slice()), fly, as) } catch (e) { F.light = null; F.more = false }
       if (!F.more || order.length <= b) break;
     }
     VE_LIGHT = F.light;
     // the contest: does the grey rule see the tama fall better than the learned colour does, with one edge's wall colour or the other's? Then
     // it's the one to use, whatever the room's share of grey (IMG_8003, IMG_8008: a beige wall that passes for grey, the tama plain to see)
-    if (five.length && (F.light || !F.sure)) {
+    if (five.length && (F.light || !F.sure || dark)) {
       try {
         const lifted = () => five.map(f => ({t: f.t, px: f.px.map(p => veLift(p.slice()))})), own = F.light ? F.falls(lifted()) : 0, G = [];
         VE_LIGHT = null; const fl = lifted();
         for (const w of [0, 1]) { VE_WALL = w; const g = vtFinder(W, H); g.learn(as); G.push({w, g, s: g.falls(fl)}) }
-        const best = G[1].s > G[0].s + 0.05 ? G[1] : G[0]; VD.contest = [G[0].s, G[1].s, own].map(x => +x.toFixed(2));
-        if (best.s >= VT_FALLS && best.s > own + 0.1) { VE_WALL = best.w; const g = best.g; g.sure = true; g.want = g.more = false; g.light = null; VD.finder = {clip, F: g}; return g }
+        // Dec 24: in front of a dark backdrop also the frames as they were filmed, with a wider grey (VE_WALL 2, video_end.js)
+        if (dark) { VE_WALL = 2; const g = vtFinder(W, H); g.learn(raw); G.push({w: 2, g, s: g.falls(five)}) }
+        const best = G[1].s > G[0].s + 0.05 ? G[1] : G[0]; VD.contest = [G[0].s, G[1].s, own, ...G.slice(2).map(g => g.s)].map(x => +x.toFixed(2));
+        if (dark && G[2].s >= VT_FALLS && G[2].s >= Math.max(best.s, own) - 0.05) { VE_WALL = 2; const g = G[2].g; g.sure = true; g.want = g.more = false; g.light = null; VD.finder = {clip, F: g}; return g }
+        if ((F.light || !F.sure) && best.s >= VT_FALLS && best.s > own + 0.1) { VE_WALL = best.w; const g = best.g; g.sure = true; g.want = g.more = false; g.light = null; VD.finder = {clip, F: g}; return g }
         // and where none of them sees it fall, none is to be believed: no trail, no word (IMG_8014: small, far, on a wall of its own colour, 0.31)
-        if (Math.max(best.s, own) < VT_FALLS) { F.sure = false; F.light = null }
+        if ((F.light || !F.sure) && Math.max(best.s, own) < VT_FALLS) { F.sure = false; F.light = null }
       } catch (e) {}
       VE_WALL = 0; VE_LIGHT = F.light;
     }
