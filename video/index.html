@@ -6,7 +6,7 @@
 <meta name="format-detection" content="telephone=no">
 <meta name="robots" content="noindex">
 <title>SmartDama video</title>
-<!-- The video page (page build 49, question 51). SmartDama's dashboard opens it with its tries in
+<!-- The video page (page build 50, question 51). SmartDama's dashboard opens it with its tries in
      the link (after the #, so they never leave the phone). It's on HTTPS so it can offer the phone's share
      sheet: Save Video, TikTok, Messages. The video is made here, on the phone, with video_core.js. -->
 <style>
@@ -451,6 +451,33 @@ function vdPlace(atts,ons,Bg,dur,near){
  if(!al){const w=vdAlign(atts,ons,Bg,dur,Infinity);if(w&&w.n>=4&&w.s2<.6*w.s)al=w}
  return{al,wide};
 }
+// Video page 50 (Dec 25: six catches in a row in a 6 s clip are one try to Ishi, and Use video never came up). Where the tries alone don't settle
+// a clip's place, every landing inside them (stp) is laid on its sounds as well. They're as exact as a try's last one (within 9 ms, all 30 that
+// can be heard in three clips), so the fit is a tight one: within 25 ms, half a point off for every landing without a sound and every sound
+// without a landing. It takes 3 or more on sounds, 6 in 10 of the landings in the clip, and any other place 2 points behind: within 3 s of the
+// clock's guess, else up to a minute after it (a clip trimmed at its start). Of 1,716 cuts of filmed play that were one run of 3 landings or
+// more, the tries alone settle 16 and this 1,294 besides, none over 17 ms off; with that run left out of the tries, none of 3,977. Two
+// landings don't settle it.
+function vdRunPlace(atts,ons,B0,dur){
+ if(B0==null||ons.length<3)return null;
+ const D=dur*1000,S=ons.map(o=>o.t*1000),A=[];let m=0;
+ for(const a of atts){
+  if(a.t<B0-45000||a.t>B0+D+105000)continue;
+  const h=a.hit!=null?a.hit:a.k==1?a.t:null;if(h!=null)A.push(h);
+  if(a.k==1||a.k==4)for(const[dt]of a.stp||[])if(dt>0&&dt<40000){A.push(a.t-dt);m++}}
+ if(!m)return null;
+ const T=A.sort((x,y)=>x-y).filter((t,i)=>!i||t-A[i-1]>20);   // (a run carried on after a rest lists its first landings twice: stand build 69)
+ const fit=B=>{let L=0;const off=[];
+  for(const t of T){const x=t-B;if(x<30||x>D-30)continue;L++;let b=1e9;for(const s of S)if(Math.abs(x-s)<Math.abs(b))b=x-s;if(Math.abs(b)<=25)off.push(b)}
+  const n=off.length;return{B,n,L,off,s:n-.5*(L-n)-.5*Math.max(0,S.length-n)}};
+ for(const hi of[3000,60000]){
+  const R=[];for(const t of T)for(const s of S)if(t-s>=B0-3000&&t-s<=B0+hi)R.push(fit(t-s));
+  if(!R.length)continue;
+  const b=R.reduce((x,y)=>y.s>x.s?y:x);let s2=-9;for(const r of R)if(Math.abs(r.B-b.B)>100&&r.s>s2)s2=r.s;
+  if(b.n>=3&&b.s>=1.5&&b.s-s2>=2&&b.n>=.6*b.L-1e-9){const o=b.off.sort((x,y)=>x-y);return{B:b.B+o[o.length>>1],s:b.s,n:b.n,s2:Math.max(0,s2),run:true}}
+ }
+ return null;
+}
 // What to draw, from the tries in the clip. An item (made by the page that hosts this code) is a try with its
 // words and earlier steps: {id, t: Ishi's ms of its landing, k (1 landed, 2 missed, 4 bounced out), pg (g),
 // air (ms), sp (turns a second), title, sub, stp: [[ms before the landing, word]], cup (page build 55: its cup, -1
@@ -573,6 +600,8 @@ async function vdGot(f){
  vdReplan();
  // the steps of the tries in it, for the cards that build up a trick (the dashboard asks Ishi for them)
  if(VDH.steps&&!VDH.demo){const ch=await VDH.steps(VD.plan.map(p=>p.a));if(tok!==VD.tok)return;if(ch)vdReplan()}
+ // video page 50: a run of catches without a stop is one try to Ishi, so a clip of just that had one knock to be placed by (vdRunPlace)
+ if(!VD.slow&&!VDH.demo&&!vdPlaceSure()){const al=vdRunPlace(VD.atts,VD.ons,VD.B0,VD.dur);if(al){VD.al=al;VD.B=al.B;VD.by='sound';vdReplan()}}
  // page build 65: the tama's trail, when the video has already been read for this clip in this tab (Use video to enhance
  // tracking, then the trip to Ishi with its changes and back)
  if(typeof vdTrailRestore==='function')vdTrailRestore();
@@ -649,7 +678,8 @@ const vdEndOk=()=>typeof vdEnded==='function'&&typeof VE_READY!=='undefined'&&VE
 // is at that knock, and a clip with no such landing is never sure.
 function vdHeardAt(t,tol){const o=VD.ons;let lo=0,hi=o.length;while(lo<hi){const m=(lo+hi)>>1;if(o[m].t<t-tol)lo=m+1;else hi=m}return lo<o.length&&o[lo].t<=t+tol}
 function vdPlaceSure(){
- const al=VD.al,w=VD.wide;if(VD.by!=='sound'||!al||al.n<2||!(al.s2<.7*al.s))return false;
+ const al=VD.al,w=VD.wide;if(al&&al.run)return true;   // video page 50: by the landings inside a run, under its own rule (vdRunPlace)
+ if(VD.by!=='sound'||!al||al.n<2||!(al.s2<.7*al.s))return false;
  // page build 58: and clearly the best place from a quarter hour before the clock's guess to half an hour after (vdPlace).
  // Page build 65 (SETUP "Dec 22, 8:55 PM", the clock first): only where the clock's guess can't be trusted. With a fresh
  // offset, or a clip from before 08:50 on Dec 22 with its fixed correction (vdB0), the sound's place near the guess is enough.
