@@ -6,7 +6,7 @@
 <meta name="format-detection" content="telephone=no">
 <meta name="robots" content="noindex">
 <title>SmartDama video</title>
-<!-- The video page (page build 51, question 51). SmartDama's dashboard opens it with its tries in
+<!-- The video page (page build 53, question 51). SmartDama's dashboard opens it with its tries in
      the link (after the #, so they never leave the phone). It's on HTTPS so it can offer the phone's share
      sheet: Save Video, TikTok, Messages. The video is made here, on the phone, with video_core.js. -->
 <style>
@@ -98,6 +98,14 @@ function vdRpDec(e){
   let v=0;for(let i=0;i<n;i++){const d=col[i];if(!Number.isInteger(d))return null;v=c===1?d:v+d;pts[i][c]=v}}
  return{type:'track',id,kind,cup,ok:1,t,sum:{rel,land,air},pts};
 }
+// "bounced into" is how the app told a tama's next landing up to page build 73, held catches included: "Small cup → bounced into the spike" is
+// "Small cup → spike" now. In a try that ended off the ken, one that came straight back to where it was is one landing, as the app has it since
+// (video page 53)
+function vdWords(s){
+ if(typeof s!=='string'||!s.includes('bounced into '))return s;const at=w=>w.replace(/^From [^:]*: /,'').replace(/,.*$/,'').toLowerCase(),off=!/!$/.test(s),out=[];
+ for(const w of s.split(' → ')){const m=/^bounced into (?:the )?(.+)$/.exec(w);if(!m)out.push(w);else if(!off||!out.length||at(out[out.length-1])!==at(m[1]))out.push(m[1])}
+ return out.join(' → ');
+}
 async function vdData(){
  const m=location.hash.match(/[#&]d=([^&]+)/);if(!m)return null;
  const D=JSON.parse(await vdUnpack(m[1]));if(!D||D.v!==1||!Array.isArray(D.A))return null;
@@ -106,7 +114,7 @@ async function vdData(){
  // goes back (location.replace with a javascript: address runs it, in Chrome)
  try{const u=new URL(String(D.ret||''));D.ret=u.protocol==='http:'||u.protocol==='https:'?u.href.replace(/#.*$/,''):null}catch(e){D.ret=null}
  if(D.k!=null&&!/^[A-Za-z0-9]{1,64}$/.test(String(D.k)))D.k=null;
- D.items=D.A.map(r=>({t:r[0],k:r[1],pg:r[2]/10,title:r[3],sub:r[4],air:r[5],sp:r[6]/100,stp:r[7]||[],id:r[8],
+ D.items=D.A.map(r=>({t:r[0],k:r[1],pg:r[2]/10,title:vdWords(r[3]),sub:vdWords(r[4]),air:r[5],sp:r[6]/100,stp:r[7]||[],id:r[8],
   cup:r[9]!=null?r[9]:-1,v:r[10]||0,                  // page build 55: its cup, and whether the video changed it
   hit:r.length>11?(r[11]!=null?r[0]-r[11]:null):r[1]==1&&!r[10]?r[0]:null,   // page build 57: its knock (vdHit)
   tr:r.length>12?(r[12]||0):0,reps:r.length>13?(r[13]||0):0}));   // page build 64: its trick and run (vdBest)
@@ -562,7 +570,7 @@ const vdWhen=ms=>new Date(ms).toLocaleTimeString([],{hour:'numeric',minute:'2-di
 const vdClock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 async function vdGot(f){
  if(!f||VD.busy)return;
- const tok=++VD.tok;VD.fast=VD.vf=VD.pre=VD.mv=null;
+ const tok=++VD.tok;VD.fast=VD.vf=VD.pre=VD.mv=null;VD.tap=VD.unsure=false;if(typeof vfDrop==='function')vfDrop();vdWake(false);vdProg(null);
  vdFree();if(typeof VE_LIGHT!=='undefined'){VE_LIGHT=null;VE_WALL=0}VD.finder=null;VD.f=f;VD.plan=[];VD.enh=false;VD.trail=new Map();VD.fps=30;VD.slow=null;VD.fresh=false;vdSeatRestore();if($('vd-enh'))$('vd-enh').hidden=true;$('vd-out').hidden=true;$('vd-cv').hidden=false;$('vd-list').innerHTML='';$('vd-note').textContent='';
  vdShow('main');vdSay('Reading the clip…','');vdAct([]);
  const g=$('vd-cv').getContext('2d');$('vd-cv').width=VW;$('vd-cv').height=VH;g.fillStyle='#1a0d0a';g.fillRect(0,0,VW,VH);
@@ -580,8 +588,8 @@ async function vdGot(f){
  const off=VDH.off();
  VD.B0=st&&off?vdB0(st,off):VDH.demo?(st?st.ms:Date.now()-VD.dur*1000):null;
  let ons=[];
- VD.snd=null;VD.aac=meta.aac||null;VD.sync=null;
- try{const au=await vdAudio(f,meta.aac,VD.dur);if(au){ons=vdOnsets(au.x,au.sr);VD.snd={how:au.how,s:au.x.length/au.sr};if(!VDH.demo)VD.slow=vdSlow(au.x,au.sr)}}catch(e){}
+ VD.snd=null;VD.aac=meta.aac||null;VD.sync=null;VD.rare=VD.hear=null;
+ try{const au=await vdAudio(f,meta.aac,VD.dur);if(au){ons=vdOnsets(au.x,au.sr);VD.snd={how:au.how,s:au.x.length/au.sr};if(!VDH.demo){VD.slow=vdSlow(au.x,au.sr);if(!VD.slow&&typeof vmRare==='function')VD.rare=vmRare(au.x,au.sr)}}}catch(e){}
  if(tok!==VD.tok)return;
  const atts=(VDH.demo?VDH.demoItems(ons,VD.B0,VD.dur):VDH.items()).sort((x,y)=>x.t-y.t);
  VD.atts=atts;
@@ -613,6 +621,11 @@ async function vdGot(f){
  if(VDH.steps&&!VDH.demo){const ch=await VDH.steps(VD.plan.map(p=>p.a));if(tok!==VD.tok)return;if(ch)vdReplan()}
  // video page 50: a run of catches without a stop is one try to Ishi, so a clip of just that had one knock to be placed by (vdRunPlace)
  if(!VD.slow&&!VDH.demo&&!vdPlaceSure()){const al=vdRunPlace(VD.atts,VD.ons,VD.B0,VD.dur);if(al){VD.al=al;VD.B=al.B;VD.by='sound';vdReplan()}}
+ // video page 53: and by how sudden the clip's sounds are at Ishi's landings, which people talking don't hide (vmHear, video_move.js). What it's sure
+ // of is the clip's place, unless the loud sounds have one, further off, that suits it as well
+ if(VD.rare&&!VD.slow&&!VDH.demo&&!(VD.al&&VD.al.mv)&&VD.B0!=null){const r=VD.hear=vmHear(VD.rare,VD.atts,VD.B0,VD.dur,VD.fresh?'near':'old'),d=r?Math.abs(r.B-VD.B):0;
+  if(r&&d<=45&&vdPlaceSure()){if(VD.al&&r.sure)VD.al.ok=true}   // (the same place: as it was, to the ms)
+  else if(r&&r.sure&&!(VD.al&&d>45&&r.at(VD.al.B)>r.worth-2)){VD.al={B:r.B,n:r.n,s:r.worth,s2:r.worth-r.lead,hear:true,strong:r.strong};VD.B=r.B;VD.by='sound';vdReplan()}}
  // page build 65: the tama's trail, when the video has already been read for this clip in this tab (Use video to enhance
  // tracking, then the trip to Ishi with its changes and back)
  if(typeof vdTrailRestore==='function')vdTrailRestore();
@@ -657,7 +670,7 @@ function vdReady(){
  $('vd-note').textContent='';vdProg(null);
  vdEnhShow();
  if(vdMoveNow()){vmRun(VD.tok);return}                  // video page 51: not settled yet; how the tama moves may settle it, and then this comes again
- if(typeof vfNext==='function'&&(!$('vd-enh')||$('vd-enh').hidden))vfNext();   // video page 48: nothing left to settle, so on with the video
+ if(typeof vfNext==='function')vfNext();              // video page 48: on with the video, ahead of the tap (52: also while Use video is on offer)
 }
 // ---- page build 68: undo what the video changed in this clip's tries: Ishi puts back its own calls (stand build 65,
 // "hist_revert id"), through the page that hosts this (VDH.revert; VDH.canRevert says when it can)
@@ -694,7 +707,9 @@ function vdHeardAt(t,tol){const o=VD.ons;let lo=0,hi=o.length;while(lo<hi){const
 // one time in five. So in a clip with more than one sound a second that's no landing, the movement has to say the same (al.ok).
 const vdMoves=()=>typeof vmCan==='function'&&vmCan(),vdMoveNow=()=>!VD.mv&&!VD.busy&&!vdEnhDone()&&!vdPlaceSure()&&vdMoves();
 function vdPlaceSure(){
- const al=VD.al,w=VD.wide;if(al&&al.mv)return true;
+ const al=VD.al,w=VD.wide,r=VD.hear;if(al&&(al.mv||al.hear))return true;
+ // video page 53: loud sounds that put it where Ishi's landings aren't sudden, while they are elsewhere, aren't believed
+ if(al&&r&&!al.ok&&Math.abs(r.B-al.B)>45&&r.at(al.B)<r.worth-.5)return false;
  if(al&&!al.ok&&(VD.ons.length-al.n)/Math.max(1,VD.dur)>1&&vdMoves())return false;
  if(al&&al.run)return true;   // video page 50: by the landings inside a run, under its own rule (vdRunPlace)
  if(VD.by!=='sound'||!al||al.n<2||!(al.s2<.7*al.s))return false;
@@ -712,7 +727,7 @@ function vdPlaceSure(){
 // three landings 1 trim in 180 was over 60 ms off; on four, or three with nothing else near, none. (Video page 51: a run placed on three
 // landings isn't: nearly all the wrong places that could be forced on one rested on three.)
 function vdPlaceStrong(){const al=VD.al;return!!al&&!VD.slow&&(   // (nor in slow motion, until that's been tried on more clips)
- al.mv?!!al.strong:al.n>=4||!al.run&&al.n>=3&&al.s2<.35*al.s)}
+ al.mv||al.hear?!!al.strong:al.n>=4||!al.run&&al.n>=3&&al.s2<.35*al.s)}
 function vdEnhShow(){const b=$('vd-enh');if(!b)return;
  const could=!(VD.enh||vdEnhDone()||VDH.demo||!VDH.amend||!vdEndOk()||!vdEnhJudge().length);
  b.hidden=!could||!vdPlaceSure();
@@ -726,9 +741,10 @@ function vdInfo(){
  return[(f.name.match(/\.\w+$/)||['?'])[0]+' '+(f.size/1e6).toFixed(0)+' MB '+v.videoWidth+'x'+v.videoHeight+' '+Math.round(VD.fps)+' fps '+r(VD.len)+' s'+(VD.slow?', slow '+VD.slow.k+'x from '+r(VD.slow.a)+' to '+r(VD.slow.z)+' s, really '+r(VD.dur)+' s':''),
   'sound '+(s?s.how+' '+r(s.s)+' s':'none')+', '+(VD.ons||[]).length+' knocks',
   'by '+VD.by+(a?' '+a.n+' '+r(a.s)+'/'+r(a.s2):'')+(w?' wide '+w.n+' '+r(w.s)+'/'+r(w.s2):'')+(VD.B0!=null?' '+Math.round(VD.B-VD.B0)+' ms from the date':'')+(VD.fresh?'':', old clock'),
+  ...(VD.hear?['sudden: worth '+r(VD.hear.worth)+', ahead '+r(VD.hear.lead)+' of '+VD.hear.n+' landings, '+Math.round(VD.hear.B-VD.B)+' ms from there'+(VD.hear.sure?VD.hear.strong?', strong':', sure':'')]:[]),
   'landings '+L.length+', '+K.length+' with a knock, '+K.filter(p=>vdHeardAt(p.h,.08)).length+' heard',
   ...(VD.mv?['movement: '+(VD.mv.kept?'as before the trip, ':'')+(VD.mv.r?VD.mv.r.n+' of '+VD.mv.r.m+' tosses, '+VD.mv.r.h+' heard, worth '+r(VD.mv.r.worth)+', ahead '+r(VD.mv.r.lead)+' ('+VD.mv.r.how+(VD.mv.r.sure?VD.mv.r.strong?', strong':', sure':'')+'), ':'')+(VD.mv.F||[]).filter(q=>q.p>.5).length+' falls, '+(VD.mv.n||0)+' frames in '+r(VD.mv.s)+' s'+(VD.mv.rd?' from the file':'')+(VD.mv.no?' ('+VD.mv.no+')':'')]:[]),
-  ...(VD.fast?['video '+(VD.fast.ok?'from the file: '+VD.fast.n+' frames, '+VD.fast.fps+' a second, in '+VD.fast.s+' s, '+VD.fast.from+', looks '+[VD.fast.look,...VD.fast.same].join('/'):'by playing it: '+VD.fast.no)]:[]),
+  ...(VD.fast?['video '+(VD.fast.ok?'from the file: '+VD.fast.n+' frames, '+VD.fast.fps+' a second, in '+VD.fast.s+' s, '+VD.fast.from+(VD.fast.two?', both at once':'')+(VD.fast.spent?', spent '+VD.fast.spent.map(x=>(x/1000).toFixed(1)).join('/')+' s':'')+', looks '+[VD.fast.look,...VD.fast.same].join('/'):'by playing it: '+VD.fast.no)]:[]),
   ...(VD.sync?['finished sound '+(VD.sync.d!=null?Math.round(VD.sync.d*1000)+' ms ahead, '+(VD.sync.ok?'moved':VD.sync.no||'left'):VD.sync.no)]:[]),
   VD.took?'read in '+r(VD.took)+' s, '+VE_PIC.n+' frames, '+(VD.took_n||'')+', late '+VE_PIC.helped+'/'+VE_PIC.vain+(c&&c.F?', sees '+VD.sees+' '+(VD.contest||(c.F.usual===false?'learned':'usual')):''):'not read'].join(' · ');
 }
@@ -748,11 +764,14 @@ async function vdEnhance(){
   // video page 48: its pictures out of the file, one after another (vfPics); where that can't be, from the player as before
   VD.rdNo=null;if(typeof vfPics==='function')try{VD.rd=await vfPics()}catch(e){VD.rd=null;VD.rdNo=String(e&&e.message||e)}if(tok!==VD.tok)return;
   if(typeof vdLight==='function'){try{await vdLight(tok)}catch(e){}if(tok!==VD.tok)return}   // the clip's light and wall, before anything looks for the tama
-  for(let i=0;i<VD.plan.length;i++){
+  // video page 52: what falls in the tosses the clip's place didn't need. 53: in every clip whose light or room the grey rule isn't sure of, for the tama's look there
+  if(typeof vmMore==='function'&&(VD.unsure||VD.al&&VD.al.mv)){vdSay('Reading the video…','');try{await vmMore(tok,x=>vdProg(.4*x))}catch(e){VD.mvNo=String(e&&e.message||e)}if(tok!==VD.tok)return}
+  const follow=typeof vqOn==='function'&&vqOn();
+  if(!follow)for(let i=0;i<VD.plan.length;i++){       // (53: not where the tama is followed by its falls' look: the reading of a landing goes by the same colours the finder isn't sure of there)
    const p=VD.plan[i];if(!(p.a.k==1||p.a.k==4))continue;
    n++;vdSay('Reading the video…',n+' of '+L.length);vdProg((n-1)/L.length);
    const[a,b]=vdEnhWindow(i);if(b-a<.15)continue;
-   if(p.h==null?p.a.k==1:!vdHeardAt(p.h,.08)&&!(typeof vdSeenAt==='function'&&vdSeenAt(p.h)))continue;   // page build 56: a landing with no sound on it isn't read (57: at its knock; video page 51: or no fall that ends there)
+   if(p.h==null?p.a.k==1:!vdHeardAt(p.h,.08)&&!(VD.rare&&vmHeard(VD.rare,p.h)>1.5)&&!(typeof vdSeenAt==='function'&&vdSeenAt(p.h)))continue;   // page build 56: a landing with no sound on it isn't read (57: at its knock; video page 51: or no fall that ends there)
    let r=null;try{r=await vdEnded(v,a,b,p.a.k==1?'stay':'off')}catch(e){r=null}   // with Ishi's call (CodeGen's 4th argument)
    if(tok!==VD.tok)return;
    // page build 65: a catch's seat, where the frames put the tama on the ken (video_seat_call.js): a cup, a cup's edge, the spike
@@ -773,7 +792,14 @@ async function vdEnhance(){
   }
   // page build 65: the tama's trail through each try, from the video and Ishi's replay together (video_trail.js)
   if(typeof vdTrailRun==='function'){
-   let nt=0;try{nt=await vdTrailRun(tok,(i,n)=>{vdSay('Following the tama…',(i+1)+' of '+n);vdProg(i/n)})}catch(e){nt=0}
+   const say=(i,n)=>{vdSay('Following the tama…',(i+1)+' of '+n);vdProg(i/n)};let nt=0;
+   // video page 53: by its falls' look, and how a thing can move (video_track.js). That gives the path alone: what became of a landing stays Ishi's to say
+   if(follow){try{nt=await vqRun(tok,say)}catch(e){nt=0;VD.mvNo=String(e&&e.message||e)}if(nt>0)VD.sees=false}
+   if(tok===VD.tok&&!nt){try{nt=await vdTrailRun(tok,say)}catch(e){nt=0}
+    // (that way needs Ishi's replay, and a link holds the newest 96 of them: a try without one gets its path the other way)
+    const left=tok===VD.tok&&nt>=0&&VD.sees!==false&&typeof vqRun==='function'?VD.plan.filter(p=>!VD.trail.has(p.a.id)&&[1,2,4].includes(+p.a.k)):[],no=[];
+    for(const p of left){let r=null;try{r=await VDH.replay(p.a.id,p.a.t)}catch(e){}if(!r)no.push(p)}
+    if(no.length&&tok===VD.tok)try{if(!(VD.mv&&VD.mv.told))await vmMore(tok,x=>vdProg(x));if(tok===VD.tok&&vqKnows()){const m=await vqRun(tok,say,no);if(m>0)nt+=m}}catch(e){VD.mvNo=String(e&&e.message||e)}}
    if(tok!==VD.tok||nt<0)return;
    if(typeof vmPaths==='function')try{const m=vmPaths();nt+=m;VD.paths=m}catch(e){}   // video page 51: and from what falls, where that gave none
    if(nt)vdTrailSave();
@@ -788,7 +814,7 @@ async function vdEnhance(){
    const aft=id=>{const t=VD.trail&&VD.trail.get(id);return t&&t.after||{n:0,on:0}};
    // in a light or a room the grey rule wasn't made for (vdLight learned the tama's colour there), what's seen is sure enough to
    // agree with Ishi, not to overrule it
-   const strange=!!(VD.finder&&VD.finder.F&&VD.finder.F.usual===false);
+   const strange=follow||!!(VD.finder&&VD.finder.F&&VD.finder.F.usual===false);
    const look=async id=>{const j=VD.plan.findIndex(p=>p.a.id===id),p=VD.plan[j];if(!p)return null;
     vdSay('Looking again…','');try{return vtSays(await vdSecondLook(tok,p,Math.max(vdEnhWindow(j)[1],p.h+.5)))}catch(e){return null}};
    for(let i=ch.length-1;i>=0;i--){const s=VD.sees&&!strange&&vdPlaceStrong()?await look(ch[i].id):null;if(tok!==VD.tok)return;
@@ -994,9 +1020,11 @@ async function vdShare(file,name){
  try{await navigator.share({files:[file]})}
  catch(e){if(e&&e.name==='AbortError')return;vdSaveLink(name)}   // not allowed here after all: the download, then
 }
+// stopped: a video that was finished before is still there (was: 1 where the one without the trail was asked for)
+function vdStopped(had,was){VD.busy=false;vdReady();if(VD.closeAfter){VD.closeAfter=false;vdClose();return}const k=!had?-1:had[was]?was:had[1-was]?1-was:-1;if(k>=0){VD.mk=had;VD.noTrail=k===1;vdDone(had[k])}}
 async function vdMake(){
  if(VD.busy||!VD.f)return;if(VD.mv&&VD.mv.on)VD.mv.stop=true;
- const type=vdType(),cv=$('vd-cv'),v=$('vd-clip');
+ const type=vdType(),cv=$('vd-cv'),v=$('vd-clip'),had=VD.mk,was=VD.noTrail?1:0;
  if(type===null||!cv.captureStream){vdSay('This phone can’t record video here','It needs Safari on an iPhone, or Chrome.');return}
  VD.busy=true;VD.stop=false;
  // An iPhone plays a clip with sound only from a tap: so it starts right here, before anything waits
@@ -1009,7 +1037,7 @@ async function vdMake(){
   VD.ac.resume().catch(()=>{})}catch(e){}
  vdAct([['Stop',()=>{VD.stop=true},1]]);vdSay(VD.noTrail?'Taking the trail out…':'Adding the cards…','');$('vd-note').textContent='';vdProg(0);
  $('vd-out').hidden=true;cv.hidden=false;
- const quick=typeof vfGet==='function'?vfGet(VD.noTrail?1:0,{cv,hide:VD.noTrail,live:()=>!VD.stop,look:true,prog:vdProg}):null;if(quick)quick.catch(()=>{});   // video page 48 (below)
+ const quick=typeof vfGet==='function'?vfGet(VD.noTrail?1:0,{cv,hide:VD.noTrail,live:()=>!VD.stop,look:true,tap:true,prog:vdProg}):null;if(quick)quick.catch(()=>{});   // video page 48 (below)
  try{
   let no=null;try{await first}catch(e){if(!quick)throw e;no=e}v.pause();
   // video page 48: straight from the clip's file, in seconds and in step (video_fast.js). When that can't be done here, as before: played
@@ -1018,8 +1046,8 @@ async function vdMake(){
    let r=null;VD.fast=null;try{r=await quick}catch(e){if(!VD.stop)VD.fast={no:String(e&&e.message||e)}}
    if(VD.stop)throw new Error('stopped');
    if(no&&!r)throw no;
-   if(r){VD.fast={ok:1,n:r.n,s:+r.s.toFixed(1),fps:r.fps,from:r.from,look:r.look,same:r.same};VD.sync=null;vdProg(null);vdWake(false);
-    (VD.mk=VD.mk||[])[VD.noTrail?1:0]=r.b;vdDone(r.b);VD.busy=false;vfNext();return}
+   if(r){VD.fast={ok:1,n:r.n,s:+r.s.toFixed(1),fps:r.fps,from:r.from,look:r.look,same:r.same,two:!!r.b2,spent:r.spent};VD.sync=null;vdProg(null);vdWake(false);
+    (VD.mk=VD.mk||[])[VD.noTrail?1:0]=r.b;if(r.b2)VD.mk[VD.noTrail?0:1]=r.b2;vdDone(r.b);VD.busy=false;vfNext();return}
    vdProg(0)}
   vdSay('Getting ready…','');
   VD.recLag=VD.dl?await vdRecLag(type):0;VD.clipLag=VD.dl?await vdLead(v):0;
@@ -1055,11 +1083,11 @@ async function vdMake(){
   if(!VD.stop){vdProg(null);                           // video page 46: the sound put on its picture (video_sync.js), a few seconds
    if(VD.sy){vdAct([]);vdSay('Matching the sound…','');try{blob=await vyWait(vyFix(blob),20000)}catch(e){VD.sync={no:String(e&&e.message||e)}}VD.sy=null}}
   vdWake(false);
-  if(VD.stop){VD.busy=false;vdReady();if(VD.closeAfter){VD.closeAfter=false;vdClose()}return}
+  if(VD.stop)return vdStopped(had,was);
   (VD.mk=VD.mk||[])[VD.noTrail?1:0]=blob;vdDone(blob);
  }catch(e){
   vdWake(false);vdProg(null);
-  if(VD.stop){VD.busy=false;vdReady();if(VD.closeAfter){VD.closeAfter=false;vdClose()}return}
+  if(VD.stop)return vdStopped(had,was);
   vdSay('The video stopped',String(e&&e.message||e));vdAct([['Try again',vdMake],['Another clip',vdOpen,1]])}
  VD.busy=false;
 }
@@ -3062,7 +3090,7 @@ async function vdLight(tok) {
   for (const t of vtLearnTimes(VD.plan.map(p => ({h: p.h, k: p.a.k})), VD.dur)) { const px = await grab(t); if (tok !== VD.tok) return null; if (px) { raw.push(px.slice()); as.push(veLift(px)) } }
   try { F.learn(as) } catch (e) {}
   // (Dec 24: always in front of a dark backdrop: the grey rule can be sure of itself on the brightened frames with only the tama's shaded side)
-  const dark = vtBackdrop(raw), want = F.want;
+  const dark = vtBackdrop(raw), want = F.want; VD.unsure = !!want;            // (video page 53: then the tama is followed by its falls' look, where that's known: vqOn)
   if (want || dark) {
     // each flight's middle: five frames 0.05 s apart (0.033 in a short one) of the first five flights, three over the same time of the next
     const L = VD.plan.filter(p => p.h != null && p.a.air >= 200 && p.h - p.a.air / 2000 - 0.1 > 0 && p.h < VD.dur), order = [], fly = [], five = [], fps = VD.fps || 30;
@@ -3220,7 +3248,7 @@ async function vdSecondLook(tok, p, until) {
 // the trail survives the trip to Ishi and back (enhance's changes) in this tab, by the clip (vdSig)
 function vdTrailSave() {
   try {
-    const T = [...VD.trail].map(([id, tr]) => [id, tr.dots.map(d => [Math.round(d.t * 1000), Math.round(d.x * 1e4), Math.round(d.y * 1e4), d.src, d.sure])]);
+    const T = [...VD.trail].map(([id, tr]) => [id, tr.dots.map(d => [Math.round(d.t * 1000), Math.round(d.x * 1e4), Math.round(d.y * 1e4), d.src, d.sure]), tr.r ? {r: +tr.r.toFixed(4), long: !!tr.long, t1: +tr.t1.toFixed(3)} : null]);
     sessionStorage.setItem('sd.vd-trail', JSON.stringify({sig: vdSig(VD.f), T}));
   } catch (e) {}
 }
@@ -3229,22 +3257,24 @@ function vdTrailRestore() {
     const o = JSON.parse(sessionStorage.getItem('sd.vd-trail') || 'null');
     if (!o || o.sig !== vdSig(VD.f) || !Array.isArray(o.T)) return false;
     VD.trail = new Map();
-    for (const [id, D] of o.T) {
+    for (const [id, D, x] of o.T) {
       const dots = D.map(d => ({t: d[0] / 1000, x: d[1] / 1e4, y: d[2] / 1e4, src: d[3], sure: d[4]}));
-      if (dots.length) VD.trail.set(id, {dots, t0: dots[0].t, t1: dots[dots.length - 1].t});
+      if (dots.length) VD.trail.set(id, Object.assign({dots, t0: dots[0].t, t1: dots[dots.length - 1].t}, x || {}));
     }
     return VD.trail.size > 0;
   } catch (e) { return false }
 }
 // the dots of the try that's showing: begun by tc, until 0.6 s past its end or the next one begins. Every dot up to tc,
 // red with a thin white edge; a less sure one smaller and fainter. Dots only (no ring around the tama). Under the cards.
+// is there any of it to see at the clip's second tc? (video page 52: where there's none, the video with it and the one without are the same picture)
+function vdTrailAt(tc) { if (VD.trail) for (const tr of VD.trail.values()) if (tc >= tr.t0 - 1e-3 && tc <= tr.t1 + 0.6) return true; return false }
 function vdTrailDraw(g, tc) {
   if (!VD.trail || !VD.trail.size) return;
   let T = null;
   for (const tr of VD.trail.values()) if (tc >= tr.t0 - 1e-3 && tc <= tr.t1 + 0.6 && (!T || tr.t0 > T.t0)) T = tr;
   if (!T) return;
   const m = vdFrameMap(VD.pic || $('vd-clip')), fade = tc > T.t1 ? Math.max(0, 1 - (tc - T.t1) / 0.6) : 1;
-  g.save(); g.globalAlpha = fade;
+  g.save(); g.globalAlpha = fade; const R = T.r ? Math.max(3.5, Math.min(7, 0.4 * T.r * m[2])) : 7;            // (video page 53: smaller dots for a tama that's small in the picture)
   // Only sure dots are drawn (page build 65 merge): the less sure ones, carried past the last find on the replay alone,
   // were a median 1.5 tama radii off in the synthetic test (95%: 15), and a dot in the wrong place says something untrue.
   // They stay in the trail's data for checking.
@@ -3252,10 +3282,10 @@ function vdTrailDraw(g, tc) {
     if (d.t > tc + 1e-3) break;
     if (!d.sure) continue;
     // (video page 51: dots from what falls, of a run of tosses in one place: each toss's go as the next ones come, or six lie over each other)
-    if (d.src === 'f') { const old = tc - d.t; if (old > 1.7) continue; g.globalAlpha = fade * Math.min(1, (1.7 - old) / 0.5) }
+    if (d.src === 'f' || T.long) { const old = tc - d.t; if (old > 1.7) continue; g.globalAlpha = fade * Math.min(1, (1.7 - old) / 0.5) }
     const x = m[0] + d.x * m[2], y = m[1] + d.y * m[3];
-    g.beginPath(); g.arc(x, y, 7, 0, 7);
-    g.fillStyle = '#FF3B2F'; g.fill(); g.lineWidth = 2.5; g.strokeStyle = 'rgba(255,255,255,.95)'; g.stroke();
+    g.beginPath(); g.arc(x, y, R, 0, 7);
+    g.fillStyle = '#FF3B2F'; g.fill(); g.lineWidth = 2.5 * R / 7; g.strokeStyle = 'rgba(255,255,255,.95)'; g.stroke();
   }
   g.restore();
 }
@@ -3463,16 +3493,18 @@ async function vfRead(f){
   if(V)return;                                        // the first picture is the clip's
   const sd=kid(st,'stsd'),sz=kid(st,'stsz'),sc=kid(st,'stsc'),tt=kid(st,'stts'),c4=kid(st,'stco'),c8=kid(st,'co64'),ct=kid(st,'ctts'),ss=kid(st,'stss');
   if(!sd||!sz||!sc||!tt||!(c4||c8)||!ts){V={no:'its picture isn’t listed'};return}
-  const e=sd[0]+8,fc=cc(e+4),w=u16(e+32),h=u16(e+34),eb=[e+86,e+u32(e)];let codec=null,desc=null,no=null;
+  const e=sd[0]+8,fc=cc(e+4),w=u16(e+32),h=u16(e+34),eb=[e+86,e+u32(e)];let codec=null,desc=null,no=null,hdr=false;
   const cp=p=>u.slice(p[0],p[1]),hx=x=>x.toString(16).toUpperCase().padStart(2,'0');
   if(fc==='avc1'||fc==='avc3'){const c=kid(eb,'avcC');if(c){desc=cp(c);codec=fc+'.'+hx(desc[1])+hx(desc[2])+hx(desc[3])}}
   else if(fc==='hvc1'||fc==='hev1'){const c=kid(eb,'hvcC');if(c){desc=cp(c);
    let rv=0;for(let i=0;i<32;i++)if(desc[2+(i>>3)]&(128>>(i&7)))rv=(rv|(1<<i))>>>0;                     // its compatibility bits, last one first
    const q=[...desc.slice(6,12)];while(q.length&&!q[q.length-1])q.pop();
    codec=fc+'.'+(['','A','B','C'][desc[1]>>6])+(desc[1]&31)+'.'+rv.toString(16).toUpperCase()+'.'+(desc[1]&32?'H':'L')+desc[12]+q.map(x=>'.'+x.toString(16).toUpperCase()).join('');
-   if((desc[1]&31)!==1)no='a high-range picture'}}
+   if((desc[1]&31)===2)hdr=true;else if((desc[1]&31)!==1)no='a picture of another kind ('+codec+')'}}
   if(!codec)no='a picture of another kind ('+fc.replace(/[^\w ]/g,'?')+')';
-  const cl=kid(eb,'colr');if(cl&&(u16(cl[0]+6)===16||u16(cl[0]+6)===18))no='a high-range picture';   // PQ or HLG: only the player shows those as they are
+  // ten bits, PQ or HLG (high range, HDR, as an iPhone films unless told not to): the player shows those as they should be, a reader may not. So
+  // its frames do for the movement, and for the finished video only where they look the same (vfAsShown), else it's made as it plays (vfPlayed)
+  const cl=kid(eb,'colr');if(cl&&(u16(cl[0]+6)===16||u16(cl[0]+6)===18))hdr=true;
   const m=tk[0]+(u8(tk[0])?52:40),M=[0,4,12,16].map(o=>Math.round(dv.getInt32(m+o)/65536)),rot={'1,0,0,1':0,'0,1,-1,0':90,'-1,0,0,-1':180,'0,-1,1,0':270}[M.join()];
   if(rot==null)no='a mirrored picture';
   if(no){V={no};return}
@@ -3488,7 +3520,7 @@ async function vfRead(f){
     while(q+1<nt&&used>=u32(tt[0]+8+8*q)){q++;used=0}
     m0+=u32(tt[0]+12+8*q);used++}}
   if(ss)for(let j=0,z=u32(ss[0]+4);j<z;j++){const y=S[u32(ss[0]+8+4*j)-1];if(y)y[3]=true}
-  V={codec,desc,w,h,rot,ts,at:at-from/ts,S};
+  V={codec,desc,w,h,rot,ts,at:at-from/ts,S,hdr};
  });
  if(!V)throw vfNo('no picture in the file');if(V.no)throw vfNo(V.no);if(edits)throw vfNo('a clip in several parts');
  if(V.S.length<2)throw vfNo('its frames aren’t listed');if(!V.S[0][3])throw vfNo('it doesn’t start on a whole frame');
@@ -3552,6 +3584,10 @@ function vfSmall(src){
  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){const k=((y>>2)*VF_W+(x>>2))*4;o[k]+=d[i]/16;o[k+1]+=d[i+1]/16;o[k+2]+=d[i+2]/16}
  return o;
 }
+// how alike two small pictures are but for their light and colours, up to 1: each one's brightness, spot by spot, against its own mean
+function vfAlike(a,b){const n=a.length/4,L=x=>{const o=new Float32Array(n);let m=0;for(let i=0;i<n;i++)m+=o[i]=x[4*i]*.3+x[4*i+1]*.59+x[4*i+2]*.11;m/=n;for(let i=0;i<n;i++)o[i]-=m;return o},p=L(a),q=L(b);let s=0,u=0,w=0;for(let i=0;i<n;i++){s+=p[i]*q[i];u+=p[i]*p[i];w+=q[i]*q[i]}return s/(Math.sqrt(u*w)||1)}
+// no picture in it, or one that's all one tone
+function vfBlank(q){const n=q.length/4;let m=0,d=0;for(let i=1;i<q.length;i+=4)m+=q[i];m/=n;for(let i=1;i<q.length;i+=4)d+=Math.abs(q[i]-m);return d/n<=4}
 function vfDiff(a,b){let s=0;for(let i=0;i<a.length;i+=4)s+=Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2]);return s/(a.length*.75)}   // 0 to 255, on average
 // the finished file, opened as anyone would: its size, its length, and at two or three moments the picture that was drawn there
 async function vfCheck(b,K){
@@ -3569,77 +3605,149 @@ async function vfCheck(b,K){
 }
 // ---- making it. o: {cv: the canvas to draw on; hide: without the trail; live: false once it should stop; prog: how far, 0 to 1;
 // look: compare the first frames with the player's picture; soft(): whether to leave the page room to breathe}
+async function vfHow(fps){
+ for(const codec of['avc1.640028','avc1.4D4028','avc1.42E028','avc1.42E01F']){const c={codec,width:VW,height:VH,bitrate:VF_BPS,framerate:Math.min(VF_FPS,Math.max(1,Math.round(fps))),avc:{format:'avc'}};
+  try{if((await VideoEncoder.isConfigSupported(c)).supported)return c}catch(e){}}
+ throw vfNo('it can’t write H.264 here');
+}
+const vfCol=s=>{const p={bt709:1,bt470bg:5,smpte170m:6}[s&&s.primaries],t={bt709:1,smpte170m:6,'iec61966-2-1':13}[s&&s.transfer],m={bt709:1,bt470bg:5,smpte170m:6}[s&&s.matrix];return p&&t&&m?[p,t,m,s.fullRange?1:0]:null};
+const vfDesc=d=>ArrayBuffer.isView(d)?new Uint8Array(d.buffer.slice(d.byteOffset,d.byteOffset+d.byteLength)):new Uint8Array(d.slice(0));
+// the versions in the making: with the trail, without it, or both in one go (video page 52). The clip has to be read, or played, only once for the
+// two, and that's most of the work; Hide trail and Show trail then swap two finished files. Each has a canvas (the first is o.cv, for all to
+// see), an encoder, and its frames so far. put(t, k, pic, long): the clip's second t (k in the file's ticks, long µs) drawn on pic, and off to the encoders
+function vfSink(o,ec,hides,TS){
+ const us=t=>Math.round(t*1e6/TS),Z={n:0,err:null,kick:()=>{}},bad=e=>{Z.err=Z.err||e||vfNo('it stopped');Z.kick()};
+ const V=Z.V=hides.map((hide,i)=>{const cv=i?document.createElement('canvas'):o.cv,w={hide,cv,g:null,E:[],G:[],buf:[],desc:null,col:null,at:new Map(),K:(i?[.5]:[.25,.5,.8]).map(x=>({from:x*VD.len,n:0,t:0,q:[]}))};
+  if(i){cv.width=VW;cv.height=VH}w.g=cv.getContext('2d');
+  w.enc=new VideoEncoder({error:bad,output:(c,m)=>{const b=new Uint8Array(c.byteLength);c.copyTo(b);let t=null;for(const d of[0,1,-1,2,-2])if(w.at.has(c.timestamp+d)){t=w.at.get(c.timestamp+d);break}if(t==null)return bad(vfNo('a frame came back at another time'));
+   w.E.push({t,key:c.type==='key',n:b.length});w.buf.push(b);if(w.buf.length===VF_G)w.G.push(new Blob(w.buf.splice(0)));const q=m&&m.decoderConfig;if(q){if(q.description&&!w.desc)w.desc=vfDesc(q.description);w.col=w.col||vfCol(q.colorSpace)}Z.kick()}});
+  w.enc.configure(ec);return w});
+ Z.queue=()=>Math.max(...V.map(w=>w.enc.state==='configured'?w.enc.encodeQueueSize:0));
+ Z.put=(t,k,pic,long)=>{const tc=vdTr(t),one=V.length>1&&!vdTrailAt(tc);let fr=null,on=null;   // (no trail to see just then: one picture, for both)
+  try{for(const w of V){
+   if(!fr||!one){const q=VD.pic,h=VD.noTrail;VD.pic=pic;VD.noTrail=w.hide;try{vdDraw(w.g,tc)}finally{VD.pic=q;VD.noTrail=h}if(fr)fr.close();fr=new VideoFrame(w.cv,{timestamp:us(k),duration:long});on=w.cv}
+   for(const c of w.K)if(t>=c.from&&c.n<3){c.n++;if(c.n===2)c.t=t;if(c.n===3)c.t=(c.t+t)/2;c.q.push(vfSmall(on))}      // three frames in a row, and a moment in the middle one
+   w.at.set(us(k),k);w.enc.encode(fr,{keyFrame:Z.n%(2*VF_FPS)===0})}
+  }finally{if(fr)fr.close()}Z.n++};
+ // the files, each opened and looked at
+ Z.done=async(f,a,prog)=>{
+  const fin=await Promise.race([Promise.all(V.map(w=>w.enc.flush())).then(()=>1),new Promise(r=>setTimeout(r,12000))]);if(Z.err)throw Z.err;if(!fin)throw vfNo('it never finished');
+  const B=[],same=[];
+  for(const w of V){if(w.E.length!==Z.n)throw vfNo(w.E.length+' frames came out of '+Z.n);if(!w.desc)throw vfNo('no setup for its frames');if(!o.live())throw vfNo('stopped');
+   if(w.buf.length)w.G.push(new Blob(w.buf.splice(0)));const b=await vfFile(f,w.E,w.G,TS,w.desc,w.col,a,VD.len);same.push(...(await vfCheck(b,w.K.filter(c=>c.n===3))).map(x=>+x.toFixed(1)));B.push(b);if(prog)prog()}
+  return{b:B[0],b2:B[1]||null,same}};
+ Z.close=()=>{V.forEach((w,i)=>{try{if(w.enc.state!=='closed')w.enc.close()}catch(e){}if(i)w.cv.width=w.cv.height=0})};
+ return Z;
+}
+const VF_BOTH=60;                                     // a clip up to this long (s) gets both versions in one go; a longer one the version asked for first
 async function vfMake(o){
  if(!VF_ON())throw vfNo('this browser can’t');
- const t00=now(),f=VD.f;if(!VD.vf||VD.vf.f!==f)VD.vf={f,k:await vfRead(f)};
- const{v,a,snd}=VD.vf.k,g=o.cv.getContext('2d'),X=[],S=v.S,TS=v.ts,us=t=>Math.round(t*1e6/TS);
+ const f=VD.f;if(!VD.vf||VD.vf.f!==f)VD.vf={f,k:await vfRead(f)};
+ // out of the file, unless this phone's reader shows it in other colours than the player; else, or where that fails, as it plays (vfPlayed)
+ let no=null;if(!VD.vf.k.v.hdr||await vfAsShown())try{return await vfOut(o)}catch(e){if(VD.f!==f||!o.live())throw e;no=e}
+ try{return await vfPlayed(o)}catch(e){throw no&&!(e&&e.tap)?vfNo(no.message+'; '+String(e&&e.message||e)):e}
+}
+async function vfOut(o){
+ const t00=now(),f=VD.f;
+ const{v,a,snd}=VD.vf.k,X=[],S=v.S,TS=v.ts,us=t=>Math.round(t*1e6/TS);
  if(snd&&!a)throw vfNo('a sound of another kind');
  // the frames within the clip, in the order they're shown: all of them up to 30 a second, else every second one (60), every fourth (120)
  const z=Math.round(-v.at*TS),I=S.map((s,i)=>[s[2]-z,i]).sort((x,y)=>x[0]-y[0]);let first=0;while(first+1<I.length&&I[first+1][0]<=0)first++;
  const L=I.slice(first).filter(x=>x[0]/TS<VD.len+.002),gap=L.slice(1).map((x,i)=>x[0]-L[i][0]).sort((x,y)=>x-y),fps=TS/(gap[gap.length>>1]||TS/30),step=Math.max(1,Math.round(fps/VF_FPS));
  if(L.length<9||gap[0]<=0)throw vfNo('its frames’ times are odd');
  L.forEach((x,i)=>{if(i%step===0)X.push({t:Math.max(0,x[0]),raw:S[x[1]][2],i:x[1]})});
- const need=new Map(X.map((x,i)=>[us(x.raw),i])),sent=new Map(X.map((x,i)=>[us(x.t),i])),at=(M,t)=>{for(const d of[0,1,-1,2,-2])if(M.has(t+d))return M.get(t+d)};if(need.size!==X.length||sent.size!==X.length)throw vfNo('its frames’ times are odd');
+ const need=new Map(X.map((x,i)=>[us(x.raw),i])),sent=new Set(X.map(x=>us(x.t))),at=(M,t)=>{for(const d of[0,1,-1,2,-2])if(M.has(t+d))return M.get(t+d)};if(need.size!==X.length||sent.size!==X.length)throw vfNo('its frames’ times are odd');
  // from the last whole frame before the first one needed, to the last one needed
  let lo=Infinity,hi=0;for(const x of X){if(x.i<lo)lo=x.i;if(x.i>hi)hi=x.i}const whole=()=>{while(lo>0&&!(S[lo][3]&&S[lo][2]<=X[0].raw))lo--};whole();if(lo>0){lo--;whole()}   // (and one more: a reader started afresh can lose a frame just after it)
  const dc={codec:v.codec,description:v.desc,codedWidth:v.w,codedHeight:v.h};
  let ok=false;try{ok=(await VideoDecoder.isConfigSupported(dc)).supported}catch(e){}if(!ok)throw vfNo('it can’t read '+v.codec.slice(0,4)+' here');
- let ec=null;for(const codec of['avc1.640028','avc1.4D4028','avc1.42E028','avc1.42E01F']){const c={codec,width:VW,height:VH,bitrate:VF_BPS,framerate:Math.min(VF_FPS,Math.max(1,Math.round(fps/step))),avc:{format:'avc'}};
-  try{if((await VideoEncoder.isConfigSupported(c)).supported){ec=c;break}}catch(e){}}
- if(!ec)throw vfNo('it can’t write H.264 here');
+ const ec=await vfHow(fps/step);
  // each frame goes, once and the right way up, onto a canvas of its own, which stands in for the player in everything drawn (VD.pic): its
  // own size, up to 1,920 along (some phones draw a decoded frame wrongly the second time, so nothing else draws it)
  const turned=v.rot%180!==0,W=turned?v.h:v.w,H=turned?v.w:v.h,sc=Math.min(1,1920/Math.max(W,H)),C=document.createElement('canvas'),pw=C.width=Math.round(W*sc),ph=C.height=Math.round(H*sc),cg=C.getContext('2d',{alpha:false});
  C.videoWidth=pw;C.videoHeight=ph;
  const take=fr=>{if(!v.rot)cg.drawImage(fr,0,0,pw,ph);else{cg.save();cg.translate(pw/2,ph/2);cg.rotate(v.rot*Math.PI/180);const p=turned?ph:pw,q=turned?pw:ph;cg.drawImage(fr,-p/2,-q/2,p,q);cg.restore()}};
- const draw=t=>{const p=VD.pic,n=VD.noTrail;VD.pic=C;VD.noTrail=!!o.hide;try{vdDraw(g,vdTr(t))}finally{VD.pic=p;VD.noTrail=n}};
  // the player's picture, at the moment it stands on: if this phone shows the clip in other colours, or another way up, the frames won't do
- let look=null;if(o.look){const p=$('vd-clip'),q=vfSmall(p);let m=0,d=0;for(let i=1;i<q.length;i+=4)m+=q[i];m/=VF_W*VF_H;for(let i=1;i<q.length;i+=4)d+=Math.abs(q[i]-m);
-  if(d/(VF_W*VF_H)>4)look={t:p.currentTime,q,d:255,n:0}}          // (a picture that's all one tone: the player has none yet)
+ let look=null;if(o.look){const p=$('vd-clip'),q=vfSmall(p);if(!vfBlank(q))look={t:p.currentTime,q,d:255,n:0}}          // (all one tone: the player has none yet)
  const near=t=>look&&!err&&look.n<40&&Math.abs(t-look.t)<.2,see=()=>{look.n++;look.d=Math.min(look.d,vfDiff(look.q,vfSmall(C)))};
- const wait=new Map(),E=[],G=[],buf=[],K=[.25,.5,.8].map(x=>({at:Math.min(X.length-3,Math.max(2,Math.floor(X.length*x))),t:0,q:[]}));
- let err=null,desc=null,col=null,wake=null,done=false,moves=0;const kick=()=>{moves++;if(wake){const w=wake;wake=null;w()}},bad=e=>{err=err||e||vfNo('it stopped');kick()};
+ const wait=new Map(),hides=VD.trail&&VD.trail.size&&VD.len<=VF_BOTH?[!!o.hide,!o.hide]:[!!o.hide];let Z=null;
+ let err=null,wake=null,done=false,moves=0;const kick=()=>{moves++;if(wake){const w=wake;wake=null;w()}},bad=e=>{err=err||e||vfNo('it stopped');kick()};
  const tick=ms=>new Promise(r=>{const t=setTimeout(()=>{wake=null;r()},ms);wake=()=>{clearTimeout(t);r()}}),breathe=()=>new Promise(r=>setTimeout(r,0));
  const dec=new VideoDecoder({error:bad,output:fr=>{const i=at(need,fr.timestamp);
   if(i==null||wait.has(i)||err||done)fr.close();else wait.set(i,fr);kick()}});   // (one of the frames between: not drawn)
- const enc=new VideoEncoder({error:bad,output:(c,m)=>{const b=new Uint8Array(c.byteLength);c.copyTo(b);const i=at(sent,c.timestamp);if(i==null)return bad(vfNo('a frame came back at another time'));
-  E.push({t:X[i].t,key:c.type==='key',n:b.length});buf.push(b);if(buf.length===VF_G)G.push(new Blob(buf.splice(0)));const q=m&&m.decoderConfig;if(q){if(q.description&&!desc){const d=q.description;desc=ArrayBuffer.isView(d)?new Uint8Array(d.buffer.slice(d.byteOffset,d.byteOffset+d.byteLength)):new Uint8Array(d.slice(0))}
-   const s=q.colorSpace,cp={bt709:1,bt470bg:5,smpte170m:6}[s&&s.primaries],ct={bt709:1,smpte170m:6,'iec61966-2-1':13}[s&&s.transfer],cm={bt709:1,bt470bg:5,smpte170m:6}[s&&s.matrix];if(!col&&cp&&ct&&cm)col=[cp,ct,cm,s.fullRange?1:0]}kick()}});
  try{
-  dec.configure(dc);enc.configure(ec);
+  dec.configure(dc);Z=vfSink(o,ec,hides,TS);Z.kick=kick;const spent=[0,0,0];let was=now();   // spent: waiting for the clip's frames, drawing, waiting for the encoders (ms)
   // the file's bytes, a few MB at a time
   let win=null;const bytes=async i=>{const s=S[i];if(!win||s[0]<win.a||s[0]+s[1]>win.b){let b=s[0]+s[1];for(let j=i+1;j<=hi&&S[j][0]>=s[0]&&S[j][0]+S[j][1]-s[0]<=3<<20;j++)b=Math.max(b,S[j][0]+S[j][1]);win={a:s[0],b,u:new Uint8Array(await f.slice(s[0],b).arrayBuffer())}}
    if(win.u.length<s[0]+s[1]-win.a)throw vfNo('the file ended early');return win.u.subarray(s[0]-win.a,s[0]-win.a+s[1])};
   let i=lo,e=0,flushed=false,last=0,t1=now(),drew=0;const big=v.w*v.h>3e6?3:6;
   while(e<X.length){
-   if(err)throw err;if(!o.live())throw vfNo('stopped');
+   if(err||Z.err)throw err||Z.err;if(!o.live())throw vfNo('stopped');
    while(i<=hi&&dec.decodeQueueSize<8&&(wait.size<big||!wait.has(e)&&wait.size<24)&&!err){const s=S[i];if(s[2]<S[lo][2]&&i>lo){i++;continue}const d=await bytes(i);if(err||!o.live())break;dec.decode(new EncodedVideoChunk({type:s[3]?'key':'delta',timestamp:us(s[2]),data:d}));i++;moves++}
    if(i>hi&&!flushed&&!err){flushed=true;dec.flush().then(()=>{done=true;kick()},bad)}
    let n=0;
-   while(e<X.length&&wait.has(e)&&enc.encodeQueueSize<4&&!err&&n<(o.soft&&o.soft()?1:3)){
-    const fr=wait.get(e),x=X[e];wait.delete(e);
+   while(e<X.length&&wait.has(e)&&Z.queue()<4&&!err&&n<(o.soft&&o.soft()?1:3)){
+    const fr=wait.get(e),x=X[e],a0=now();wait.delete(e);
     try{take(fr)}finally{fr.close()}
     if(near(x.t/TS))see();
-    draw(x.t/TS);
-    for(const k of K)if(Math.abs(e-k.at)<=1){k.q.push(vfSmall(o.cv));if(e===k.at)k.t=(x.t+X[e+1].t)/2/TS}
-    const out=new VideoFrame(o.cv,{timestamp:us(x.t),duration:us((e+1<X.length?X[e+1].t:VD.len*TS)-x.t)||1});
-    try{enc.encode(out,{keyFrame:e%Math.round(2*VF_FPS)===0})}finally{out.close()}
+    Z.put(x.t/TS,x.t,C,us((e+1<X.length?X[e+1].t:VD.len*TS)-x.t)||1);spent[1]+=now()-a0;
     e++;n++;moves++;
    }
    if(done&&e<X.length&&!wait.has(e))throw vfNo('frame '+e+' of '+X.length+' never came');
    if(n){o.prog(.95*e/X.length);drew+=n;if(drew>5||o.soft&&o.soft()){drew=0;await breathe()}continue}
    if(moves!==last){last=moves;t1=now()}else if(now()-t1>5000&&!document.hidden)throw vfNo('it stopped answering at frame '+e+' of '+X.length);
-   await tick(40);
+   was=now();const w=e<X.length&&wait.has(e)?2:0;await tick(40);spent[w]+=now()-was;
   }
-  const fin=await Promise.race([enc.flush().then(()=>1),new Promise(r=>setTimeout(r,8000))]);if(err)throw err;if(!fin)throw vfNo('it never finished');
-  if(E.length!==X.length)throw vfNo(E.length+' frames came out of '+X.length);if(!desc)throw vfNo('no setup for its frames');
   if(look&&look.n&&look.d>22)throw vfNo('its colours or its way up differ from the player’s ('+look.d.toFixed(1)+')');
-  if(!o.live())throw vfNo('stopped');
-  if(buf.length)G.push(new Blob(buf.splice(0)));
-  const b=await vfFile(f,E,G,TS,desc,col,a,VD.len),t2=now(),chk=await vfCheck(b,K);
-  if(!o.live())throw vfNo('stopped');
-  return{b,n:X.length,of:L.length,s:(now()-t00)/1000,chk:(now()-t2)/1000,codec:ec.codec,from:v.codec,fps:Math.round(fps/step),look:look&&look.n?+look.d.toFixed(1):null,same:chk.map(x=>+x.toFixed(1))};
- }finally{done=true;for(const fr of wait.values())fr.close();wait.clear();for(const c of[dec,enc])try{if(c.state!=='closed')c.close()}catch(e){}C.width=C.height=0}
+  const t2=now(),r=await Z.done(f,a,()=>o.prog(.97));if(!o.live())throw vfNo('stopped');
+  return{...r,n:X.length,of:L.length,s:(now()-t00)/1000,chk:(now()-t2)/1000,codec:ec.codec,from:v.codec,fps:Math.round(fps/step),look:look&&look.n?+look.d.toFixed(1):null,spent};
+ }finally{done=true;for(const fr of wait.values())fr.close();wait.clear();try{if(dec.state!=='closed')dec.close()}catch(e){}if(Z)Z.close();C.width=C.height=0}
+}
+// whether this phone's reader gives a high-range clip's frames in the very colours its player shows. (Mostly known from the movement's look, which
+// compares the two as it starts: VD.vf.d, how far off)
+async function vfAsShown(){
+ const K=VD.vf;if(K.d==null&&$('vd-clip').paused)try{(await vfPics(true)).close()}catch(e){K.off=String(e&&e.message||e)}
+ return K.d!=null&&K.d<=4;
+}
+// ---- a high-range clip whose frames only the player shows as they are: it plays through once, silent and faster than life, in a player of its own,
+// so the page's stays free. Each frame is taken as it comes up, with its own time (requestVideoFrameCallback), and drawn on and encoded for both
+// versions in the one go. The sound is the clip's own, copied, as in vfMake (video page 52). o as vfMake's, and tap: it's asked for in a tap
+const VF_RATE=1.6;
+async function vfPlayed(o){
+ const f=VD.f,{v,a,snd}=VD.vf.k,TS=v.ts,t00=now(),live=()=>VD.f===f&&o.live(),sleep=ms=>new Promise(r=>setTimeout(r,ms)),end=VD.len;
+ if(snd&&!a)throw vfNo('a sound of another kind');if(typeof $('vd-clip').requestVideoFrameCallback!=='function')throw vfNo('its player doesn’t say which frame it shows');
+ const fps=Math.min(VF_FPS,VD.fps||30),ec=await vfHow(fps),hides=VD.trail&&VD.trail.size?[!!o.hide,!o.hide]:[!!o.hide];let far=0;const prog=x=>{if(x>far){far=x;o.prog(x)}};
+ // a phone that saves its battery starts a player only in a tap: then it's the page's own, which that tap has started (vdMake)
+ let p=await vyOpen(f),own=true,m0=true;
+ try{try{await p.play();p.pause()}catch(e){p.done();own=false;if(!o.tap){const e=vfNo('it plays only after a tap');e.tap=true;throw e}p=$('vd-clip');m0=p.muted;for(let i=0;i<60&&!p.paused;i++)await sleep(50)}
+  const vw=p.videoWidth,vh=p.videoHeight,sc=Math.min(1,(vw/vh>.75?VW/vw:Math.max(VW/vw,VH/vh))),C=document.createElement('canvas'),cg=C.getContext('2d',{alpha:false});if(!vw||!vh)throw vfNo('its player has no picture');
+  C.videoWidth=C.width=Math.round(vw*sc);C.videoHeight=C.height=Math.round(vh*sc);p.muted=true;
+  let rate=(VD.fps||30)>33?1:VF_RATE;                                  // (a screen shows 60 a second: no more than that can come up)
+  for(let turn=0;;turn++){
+   const Z=vfSink(o,ec,hides,TS);let last=-1,seen=now(),on=true,full=false,err=null,anew=false,again=0,lost=0,late=0;
+   try{
+    const take=t=>{const k=Math.max(0,Math.round(t*TS));if(Z.n){if(t<last+.7/fps||k<=Math.round(last*TS))return;const l=Math.max(0,Math.round((t-last)*fps)-1);lost+=l;late=late*.92+l}last=t;cg.drawImage(p,0,0,C.width,C.height);Z.put(k/TS,k,C,Math.round(1e6/fps));prog(.93*Math.min(1,t/end))};
+    p.pause();p.playbackRate=1;if(p.currentTime>0){let at=9,w=true;const f=(x,m)=>{at=m.mediaTime;if(w)p.requestVideoFrameCallback(f)};p.requestVideoFrameCallback(f);p.currentTime=0;await new Promise(r=>{const t=setTimeout(r,2500);p.addEventListener('seeked',()=>{clearTimeout(t);r()},{once:true})});
+     for(let i=0;i<14&&at>1.5/fps;i++)await sleep(50);w=false}await sleep(60);                                // (the picture can come after the seek; the first one is the video's own in Photos)
+    if(!live())throw vfNo('stopped');
+    take(0);p.playbackRate=rate;
+    const each=(x,m)=>{if(!on||VD.f!==f)return;seen=now();try{if(!anew)take(m.mediaTime)}catch(e){err=e||vfNo('it stopped')}
+     // frames going by unseen: slower from here on; and where that's right at its start, once more from there
+     if(late>1.4&&rate>.5){rate=Math.max(.5,rate*.8);p.playbackRate=rate;late=0;if(turn<4&&last<1.6&&lost>2)anew=true}
+     if(Z.queue()>24&&!full){full=true;p.pause()}p.requestVideoFrameCallback(each)};
+    p.requestVideoFrameCallback(each);await p.play();
+    for(;;){await sleep(25);
+     if(err||Z.err)throw err||Z.err;if(!live())throw vfNo('stopped');if(anew)break;
+     if(p.ended||last>=end-1.2/fps||p.paused&&!full&&p.currentTime>=end-.06)break;
+     if(full){if(Z.queue()<6){full=false;seen=now();await p.play()}else if(now()-seen>8000&&!document.hidden)throw vfNo('it stopped answering at '+p.currentTime.toFixed(1)+' s');continue}   // (the encoders had fallen behind)
+     if(p.paused&&!document.hidden){if(++again>12)throw vfNo('it wouldn’t play on');seen=now();try{await p.play()}catch(e){}continue}   // (stopped by another sound, or the page was away)
+     if(now()-seen>4000&&!document.hidden)throw vfNo('it stopped playing at '+p.currentTime.toFixed(1)+' s')}
+    on=false;p.pause();if(anew||lost>.08*Z.n&&rate>.5&&turn<2)continue;     // (too many gone: again, at the speed it has come down to)
+    if(Z.n<.6*end*fps)throw vfNo('it only showed '+Z.n+' of about '+Math.round(end*fps)+' frames');
+    const r=await Z.done(f,a,()=>prog(.97));if(!live())throw vfNo('stopped');
+    return{...r,n:Z.n,of:Math.round(end*fps),s:(now()-t00)/1000,codec:ec.codec,from:v.codec+' as it played, '+rate.toFixed(1)+'x, turn '+(turn+1)+', '+lost+' lost',fps:Math.round(Z.n/end),look:VD.vf.d!=null?+VD.vf.d.toFixed(1):null};
+   }finally{on=false;Z.close()}}
+ }finally{try{p.pause()}catch(e){}if(own)p.done();else{p.playbackRate=1;p.muted=m0}}
 }
 // ---- ahead of the tap. Nothing has to be played, so nothing has to wait for one: once a clip's tries are settled its video is begun, quietly,
 // and Add the cards only has the rest to do; and once a video is there, so is the other one (without the trail, or with it) begun, so that
@@ -3655,15 +3763,15 @@ function vfJob(k,look){
  const live=()=>!J.stop&&tok===VD.tok&&plan===VD.plan&&trail===VD.trail&&(!VD.busy||J.fg&&!VD.stop);
  J.done=(async()=>{await new Promise(r=>setTimeout(r,300));let r=null;
   try{if(live())r=await vfMake({cv,hide:k===1,live,look,soft:()=>!J.fg,prog:p=>{J.p=p;if(J.fg){vdProg(p);if(!$('vd-cv').hidden)$('vd-cv').getContext('2d').drawImage(cv,0,0)}}});if(!live())r=null}
-  catch(e){r=null;J.no=String(e&&e.message||e);if(!J.fg&&live()&&J.hid===vfHid)VD.fast={no:J.no}}
+  catch(e){r=null;J.no=String(e&&e.message||e);if(e&&e.tap)J.tap=VD.tap=true;else if(!J.fg&&live()&&J.hid===vfHid)VD.fast={no:J.no}}   // (tap: it can't be ahead here, only in the tap itself)
   if(VD.job===J)VD.job=null;cv.width=cv.height=0;
-  if(r&&!J.fg){if(!(VD.pre&&VD.pre.plan===plan&&VD.pre.trail===trail&&VD.pre.seats===seats))VD.pre={plan,trail,seats,r:[null,null]};VD.pre.r[k]=r;vfNext()}
+  if(r&&!J.fg){if(!(VD.pre&&VD.pre.plan===plan&&VD.pre.trail===trail&&VD.pre.seats===seats))VD.pre={plan,trail,seats,r:[null,null]};VD.pre.r[k]=r;if(r.b2)VD.pre.r[1-k]=Object.assign({},r,{b:r.b2,b2:null});vfNext()}
   return r})();
  return VD.job=J;
 }
 // what's worth making next: this version of the video, then the other one, where there's a trail to leave out
 function vfNext(){
- if(!VF_EARLY||!VF_ON()||VD.busy||VD.job||!VD.plan.length||VD.fast&&VD.fast.no)return;
+ if(!VF_EARLY||!VF_ON()||VD.busy||VD.job||VD.tap||!VD.plan.length||VD.fast&&VD.fast.no)return;
  const k=VD.noTrail?1:0,has=i=>!!(VD.mk&&VD.mk[i]||VD.pre&&VD.pre.plan===VD.plan&&VD.pre.trail===VD.trail&&VD.pre.r[i]);
  if(!has(k))vfJob(k,true);else if(VD.trail&&VD.trail.size&&!has(1-k))vfJob(1-k,false);
 }
@@ -3672,7 +3780,7 @@ function vfDrop(){if(VD.job){VD.job.stop=true;VD.job=null}}
 function vfGet(k,o){
  const r=vfPre(k),J=VD.job&&VD.job.k===k?VD.job:null,h=J?J.hid:vfHid,again=()=>vfHid!==h&&!VD.stop;   // (put away meanwhile: once more, then)
  if(r)return Promise.resolve(r);if(VD.fast&&VD.fast.no){vfDrop();return null}   // (this clip has failed that way once: not again)
- if(J){J.fg=true;vdProg(J.p);return J.done.then(r=>{if(r||VD.stop)return r;if(again())return vfMake(o);throw vfNo(J.no||'it came to nothing')})}
+ if(J){J.fg=true;vdProg(J.p);return J.done.then(r=>{if(r||VD.stop)return r;if(again()||J.tap)return vfMake(o);throw vfNo(J.no||'it came to nothing')})}
  vfDrop();return vfMake(o).catch(e=>{if(again())return vfMake(o);throw e});
 }
 // ---- the clip's pictures for Use video, out of its file as well. The player has to be sent to each of them, some hundreds: it starts over
@@ -3685,7 +3793,8 @@ const VF_PICS=false;
 async function vfPics(any){                          // any: for the movement alone (video page 51), where a frame's exact moment doesn't matter as much
  if(!VF_PICS&&!any)throw vfNo('not used');if(!VF_ON())throw vfNo('this browser can’t');
  const f=VD.f,p=$('vd-clip');if(!VD.vf||VD.vf.f!==f)VD.vf={f,k:await vfRead(f)};
- const{v}=VD.vf.k,S=v.S,TS=v.ts,us=t=>Math.round(t*1e6/TS),z=Math.round(-v.at*TS),dc={codec:v.codec,description:v.desc,codedWidth:v.w,codedHeight:v.h};
+ const{v}=VD.vf.k;if(v.hdr&&!any)throw vfNo('a high-range picture');
+ const S=v.S,TS=v.ts,us=t=>Math.round(t*1e6/TS),z=Math.round(-v.at*TS),dc={codec:v.codec,description:v.desc,codedWidth:v.w,codedHeight:v.h};
  let ok=false;try{ok=(await VideoDecoder.isConfigSupported(dc)).supported}catch(e){}if(!ok)throw vfNo('it can’t read '+v.codec.slice(0,4)+' here');
  const I=S.map((s,i)=>[s[2],i]).sort((x,y)=>x[0]-y[0]),by=new Map(I.map((x,j)=>[us(x[0]),j]));if(by.size!==I.length)throw vfNo('its frames’ times are odd');
  const turned=v.rot%180!==0;if((turned?v.h:v.w)!==p.videoWidth||(turned?v.w:v.h)!==p.videoHeight)throw vfNo('its size differs from the player’s');
@@ -3720,9 +3829,12 @@ async function vfPics(any){                          // any: for the movement al
  R.at=-Infinity;
  // the same picture as the player's, where it stands now? Else the player's are used, as before
  // (or that of a frame or two beside it: a phone's player can be a moment behind)
- try{const q=vfSmall(p),t=p.currentTime,one=1/((VD.fps||30)/(VD.slow?VD.slow.k:1));R.d=255;
-  for(const k of[-2,-1,0,1,2]){await R.to(Math.max(0,Math.min(VD.len-.01,t+k*one)));R.d=Math.min(R.d,vfDiff(q,vfSmall(R)))}
-  if(R.d>3)throw vfNo('its pictures differ from the player’s ('+R.d.toFixed(1)+')')}catch(e){R.close();throw e}
+ // (a phone that saves its battery won't start the player by itself, and then it has no picture: a seek brings one, mostly. Without any, the
+ // movement goes by the file alone)
+ try{let q=vfSmall(p);if(any&&vfBlank(q)&&p.paused){p.currentTime=Math.min(.5,VD.len/2);await new Promise(r=>{const t=setTimeout(r,1500);p.addEventListener('seeked',()=>{clearTimeout(t);setTimeout(r,120)},{once:true})});q=vfSmall(p);if(vfBlank(q)){await R.to(0);R.d=null;return R}}
+  const t=p.currentTime,one=1/((VD.fps||30)/(VD.slow?VD.slow.k:1));R.d=255;let same=0;
+  for(const k of[-2,-1,0,1,2]){await R.to(Math.max(0,Math.min(VD.len-.01,t+k*one)));const x=vfSmall(R);R.d=Math.min(R.d,vfDiff(q,x));same=Math.max(same,vfAlike(q,x))}
+  if(same>.9)VD.vf.d=R.d;if(R.d>3&&!(any&&same>.9))throw vfNo('its pictures differ from the player’s ('+R.d.toFixed(1)+')')}catch(e){R.close();throw e}
  return R;
 }
 
@@ -3747,6 +3859,40 @@ const VM_FPS = 30;                                                // frames read
 const vmMed = A => { const b = [...A].sort((x, y) => x - y); return b[b.length >> 1] };
 const vmLum = (px, n) => { const o = new Uint8Array(n); for (let i = 0, j = 0; i < n; i++, j += 4) o[i] = (px[j] * 77 + px[j + 1] * 150 + px[j + 2] * 29) >> 8; return o };
 
+// ---------------------------------------------------------------- 0. its sounds, by how sudden they are (video page 53)
+// The loudest sounds of a clip are its landings only while nobody talks: a voice raises the bar for all of them (vdOnsets), and with voices mixed in
+// at a normal level half the landings went unheard, and one place in eight that the page was sure of was wrong. But nothing in a voice comes as
+// suddenly as wood on wood. So, for each millisecond: how rare is a sound this sudden in this clip, as ln(milliseconds / its rank)? Sudden: its sharpest
+// change against the sharpest of 2 to 7 ms before, and half as much against the usual one of the last 150 ms. At 772 landings of 56 clips the
+// middle value is 8.3, and 2.5 anywhere else; with voices three times as loud, still 5.6 and 1.4.
+function vmRare(x, sr) {
+  if (sr > 24000) { const k = sr / 16000, m = Math.floor(x.length / k), y = new Float32Array(m); for (let i = 0; i < m; i++) { const a = Math.floor(i * k), b = Math.max(a + 1, Math.floor((i + 1) * k)); let s = 0; for (let j = a; j < b; j++) s += x[j]; y[i] = s / (b - a) } x = y; sr = 16000 }
+  const w = sr / 1000, n = Math.floor((x.length - 2) / w); if (n < 300) return null; const e = new Float32Array(n), run = new Float64Array(n + 1), S = new Float32Array(n), R = new Float32Array(n), N = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let m = 0; for (let k = Math.floor(i * w); k < Math.floor((i + 1) * w); k++) { const d = Math.abs(x[k + 1] - x[k]); if (d > m) m = d } e[i] = m; run[i + 1] = run[i] + m }
+  const med = Float32Array.from(e).sort()[n >> 1]; if (!(med > 0)) return null;
+  for (let i = 0; i < n; i++) { let p = 0; for (let k = Math.max(0, i - 7); k <= i - 2; k++) if (e[k] > p) p = e[k]; const q = Math.max(e[i], e[i + 1] || 0), a = Math.max(0, i - 150), m = i - 5 > a ? (run[i - 5] - run[a]) / (i - 5 - a) : med; S[i] = Math.log(q / (p + 0.5 * med)) + 0.5 * Math.log(q / (m + 0.5 * med)) }
+  Array.from(S.keys()).sort((a, b) => S[b] - S[a]).forEach((i, r) => { R[i] = Math.log(n / (r + 1)) });
+  // near each millisecond: the rarest within 14 ms of it, less for being further (landings are within 12 ms of their sounds)
+  for (let i = 0; i < n; i++) { let b = 0; for (let d = -16; d <= 16; d++) { const j = i + 2 + d; if (j < 0 || j >= n) continue; const o = Math.max(0, Math.abs(d) - 2), v = R[j] - o * o / 98; if (v > b) b = v } N[i] = b }
+  return N;
+}
+// what that says of a landing at second t: ln of how much likelier it is with one there
+const VM_HEAR = [[0, -1.6], [3, -0.6], [4, -0.1], [5, 0.6], [6, 1.6], [7, 3.3], [8.5, 4.8]];
+function vmHeard(N, t) { const i = Math.round(t * 1000), v = i >= 0 && i < N.length ? N[i] : 0, X = VM_HEAR; for (let k = 1; k < X.length; k++) if (v < X[k][0]) return X[k - 1][1] + (X[k][1] - X[k - 1][1]) * (v - X[k - 1][0]) / (X[k][0] - X[k - 1][0]); return X[X.length - 1][1] }
+// Ishi's landings (s from B0), each once
+function vmLands(tries, B0) {
+  const L = []; for (const a of tries) { if (a.k != 1 && a.k != 4) continue; const h = a.hit != null ? a.hit : a.k == 1 ? a.t : null; if (h != null) L.push((h - B0) / 1000); for (const [dt] of a.stp || []) if (dt > 0 && dt < 40000) L.push((a.t - dt - B0) / 1000) }
+  L.sort((x, y) => x - y); return L.filter((x, i) => !i || x - L[i - 1] > 0.02);
+}
+// the place by that alone, with the clip's date, as vmPlace's: every landing in the clip has its say, heard or not. Of 1,633 short cuts it's sure of 1,066
+// with 1 wrong; with voices, of 728 with 5 wrong (the loud sounds: 1,062 with 5, 366 with 45). at(B): what it says of any other place
+function vmHear(N, tries, B0, dur, how) {
+  const L = vmLands(tries.filter(a => Math.abs(a.t - B0 - dur * 500) < dur * 500 + 60000), B0), [lo, hi] = how === 'old' ? [-11, 10.5] : [-2.2, 1.7], G = []; if (!L.length) return null;
+  const val = d => { const e = d < -1 ? d + 1 : d > 0.5 ? d - 0.5 : 0; let v = -e * e / (2 * (how === 'old' ? 9 : 0.0625)), m = 0; for (const l of L) { const t = l + d; if (t > 0.03 && t < dur - 0.03) { v += vmHeard(N, t); m++ } } return [d, v, m] };
+  for (let d = lo; d <= hi; d += 0.003) G.push(val(d)); let b = G[0], s2 = -1e9; for (const g of G) if (g[1] > b[1]) b = g; for (const g of G) if (Math.abs(g[0] - b[0]) > 0.12 && g[1] > s2) s2 = g[1]; const lead = b[1] - s2, worth = b[1];
+  return {B: B0 - b[0] * 1000, d: b[0], lead, worth, n: b[2], sure: lead >= 4 && worth >= 5, strong: lead >= 8 && worth >= 10 && b[2] >= 3, at: B => { const L2 = vmLands(tries.filter(a => Math.abs(a.t - B - dur * 500) < dur * 500 + 60000), B); let v = 0; for (const t of L2) if (t > 0.03 && t < dur - 0.03) v += vmHeard(N, t); return v }};
+}
+
 // ---------------------------------------------------------------- 1. the spots of a frame
 // what moved between three frames, a before, b now, c after: running sums on the half-size picture, for vbSpots
 function vmMoved(a, b, c, W, H) {
@@ -3770,15 +3916,36 @@ function vmMovers(a, b, c, px, W, H) {
     for (let y = Math.max(0, Math.floor(g[1] - R)); y <= Math.min(H - 1, g[1] + R); y++) for (let x = Math.max(0, Math.floor(g[0] - R)); x <= Math.min(W - 1, g[0] + R); x++) if (M[y * W + x] && (x - g[0]) ** 2 + (y - g[1]) ** 2 <= R * R) { sx += x; sy += y; n++; const j = (y * W + x) * 4; cr += px[j]; cg += px[j + 1]; cb += px[j + 2] }
     return [sx / n, sy / n, Math.sqrt(n / Math.PI), g[3], ...vbLg([cr / n, cg / n, cb / n])] });
 }
-// a reader of frames in order, give(k, px) for frame k (px its own copy): C = {W, H, fps, b: round things, m3, m5: movers against 3 and 5
-// frames either side}, each frame's a list of [x, y, r, s, colour x 3]. Frames that weren't read stay empty.
+// one frame's spots: {b: round things that moved, m3, m5: what's only there now, against 3 and 5 frames either side}, lists of [x, y, r, s,
+// colour x 3]. px: its colours, l: its light (vmLum), a3, c3, a5, c5: the light of those before and after
+function vmFrame(px, l, a3, c3, a5, c5, W, H) {
+  return {b: vbBalls(px, W, H, {n: 10, per: 36, look: 100, mv: vmMoved(a3, l, c3, W, H)}).map(z => [z.x, z.y, z.r, vbLike(z), ...vbLg(z.col)]), m3: vmMovers(a3, l, c3, px, W, H), m5: a5 && c5 ? vmMovers(a5, l, c5, px, W, H) : []};
+}
+// that's most of the work, and each frame's is its own: so up to three helpers (workers) do it beside the page, a frame each. Where a browser
+// has none, or one breaks, it's done here (video page 52)
+const VM_CODE = () => "'use strict';const NR=" + NR + ',COS=' + JSON.stringify([...COS]) + ',SIN=' + JSON.stringify([...SIN]) + ',bx=[0,0,0],VM_THR=' + VM_THR + ',VM_RADII=' + JSON.stringify(VM_RADII) + ';let vmM=null,vmI=null;const vbLike=' + vbLike + ',vbLg=' + vbLg + ';\n' +
+  [vbSums, vbBox, vbSpots, vbRays, vbHalf, vbRare, vbBalls, vmMoved, vmMovers, vmFrame].join('\n') + (typeof vqFrame === 'function' ? '\nconst VQ_N=' + VQ_N + ',VQ_L=' + JSON.stringify(VQ_L) + ';\n' + [vqSpots, vqShift, vqFrame].join('\n') : '\nconst vqFrame=null;') + '\nonmessage=e=>{const q=e.data;postMessage({i:q.i,r:(q.f?vqFrame:vmFrame)(...q.a)})}';
+let vmPool = null;
+function vmHelp() {
+  if (vmPool) return vmPool; const P = vmPool = {w: [], J: new Map(), n: 0, bad: ''};
+  const stop = why => { P.bad = P.bad || String(why || 'broke'); for (const w of P.w) try { w.terminate() } catch (e) {} P.w = []; const J = [...P.J.values()]; P.J.clear(); for (const j of J) { let r = j.f ? {c: [], s: null, m3: null, m5: null} : {b: [], m3: [], m5: []}; try { r = (j.f ? vqFrame : vmFrame)(...j.a) } catch (e) {} j.ok(r) } };
+  try { if (typeof Worker === 'function' && typeof Blob === 'function' && URL.createObjectURL) { const u = URL.createObjectURL(new Blob([VM_CODE()], {type: 'text/javascript'})), n = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
+    for (let i = 0; i < n; i++) { const w = new Worker(u); w.busy = 0; w.onmessage = e => { const j = P.J.get(e.data.i); w.busy--; if (j) { P.J.delete(e.data.i); j.ok(e.data.r) } }; w.onerror = e => { if (e.preventDefault) e.preventDefault(); stop(e.message) }; P.w.push(w) } } } catch (e) { stop(e && e.message) }
+  P.do = (a, f) => { if (!P.w.length) return null; return new Promise(ok => { const w = P.w.reduce((p, q) => q.busy < p.busy ? q : p), i = P.n++; P.J.set(i, {a, f, ok}); w.busy++; let n = 0; const late = () => { if (!P.J.has(i)) return; if (document.hidden) n = 0; else if (n++) return stop('no answer'); setTimeout(late, 5000) }; setTimeout(late, 5000);   // (no answer for 10 s on show: it's done here)
+    try { w.postMessage({i, a, f}) } catch (e) { stop(e.message) } }) };
+  return P;
+}
+// a reader of frames: give(k, px) for frame k (px its own copy), a run of them in order at a time; done() after each run, room() where a wait is
+// welcome. C = {W, H, fps, b, m3, m5: each frame's spots (vmFrame)}. Frames that weren't read stay empty; did: which were (each once: a run can
+// start over a few that an earlier one ended with, for the ones after them)
 function vmReader(W, H, fps, n) {
-  const C = {W, H, fps, b: Array.from({length: n}, () => []), m3: Array.from({length: n}, () => []), m5: Array.from({length: n}, () => [])}, B = new Map();
-  const step = k => { const q = d => B.get(k + d), o = q(0); if (!o) return;
-    if (q(-3) && q(3)) { C.b[k] = vbBalls(o.px, W, H, {n: 10, per: 36, look: 100, mv: vmMoved(q(-3).l, o.l, q(3).l, W, H)}).map(z => [z.x, z.y, z.r, vbLike(z), ...vbLg(z.col)]); C.m3[k] = vmMovers(q(-3).l, o.l, q(3).l, o.px, W, H) }
-    if (q(-5) && q(5)) C.m5[k] = vmMovers(q(-5).l, o.l, q(5).l, o.px, W, H) };
+  const C = {W, H, fps, b: Array.from({length: n}, () => []), m3: Array.from({length: n}, () => []), m5: Array.from({length: n}, () => []), did: new Uint8Array(n)}, B = new Map(), out = new Set(), P = vmHelp();
+  const put = (k, r) => { C.b[k] = r.b; C.m3[k] = r.m3; C.m5[k] = r.m5 };
+  const step = k => { const q = d => B.get(k + d), o = q(0); if (!o || C.did[k] || !q(-3) || !q(3)) return; C.did[k] = 1; const w = q(-5) && q(5), a = [o.px, o.l, q(-3).l, q(3).l, w ? q(-5).l : null, w ? q(5).l : null, W, H], j = P.do(a);
+    if (!j) return put(k, vmFrame(...a)); const z = j.then(r => { out.delete(z); put(k, r) }); out.add(z) };
   C.give = (k, px) => { B.set(k, {px, l: vmLum(px, W * H)}); for (const j of B.keys()) if (j < k - 10) B.delete(j); step(k - 5) };
-  C.done = () => { const K = [...B.keys()], z = Math.max(...K); for (let k = z - 4; k <= z; k++) step(k); B.clear() };
+  C.room = async () => { while (out.size > 3 * P.w.length + 1) await Promise.race(out) };
+  C.done = () => { if (B.size) { const z = Math.max(...B.keys()); for (let k = z - 4; k <= z; k++) step(k) } B.clear(); return Promise.all(out) };
   return C;
 }
 // the spots of every frame, those that hold still left out
@@ -3799,11 +3966,11 @@ function vmQuad(P, u0, f) {
 // falls of any colour and size: three spots of one look a few frames apart whose path bends as gravity bends it at their size, then every
 // frame before and after for as long as spots go on along it. [{t0, t1, n, nb (round ones), r, g (its colour), k (its bend, of gravity's),
 // rms, sag (how far it bends, in radii), apex, Y2 (its bend, px/s²), v (what it's worth), P (its spots)}]
-function vmFalls(C, S) {
-  const N = S.length, fps = C.fps, W = C.W, H = C.H, CA = 0.13, CV = 0.5, out = [], all = [];
+function vmFalls(C, S, K0, K1) {                                   // K0 to K1: a run of frames, or all of them
+  const N = K1 != null ? K1 + 1 : S.length, N0 = K0 || 0, fps = C.fps, W = C.W, H = C.H, CA = 0.13, CV = 0.5, out = [], all = [];
   const like = (g, h, m) => Math.abs(g[0] - h[0]) <= CA * m && Math.abs(g[1] - h[1]) <= CA * m && Math.abs(g[2] - h[2]) <= CV * m;
-  for (let k = 2; k < N - 2; k++) { const seeds = [];
-    for (const d of [2, 3, 4, 5]) { if (k < d || k + d >= N) continue; const dt = d / fps;
+  for (let k = N0 + 2; k < N - 2; k++) { const seeds = [];
+    for (const d of [2, 3, 4, 5]) { if (k - d < N0 || k + d >= N) continue; const dt = d / fps;
       for (const b of S[k]) { const vm = 6500 / 31 * b.r * 1.6 * dt;
         for (const a of S[k - d]) { if (!like(a.g, b.g, 1) || Math.abs(a.y - b.y) > vm || Math.abs(a.x - b.x) > vm) continue;
           for (const c of S[k + d]) { if (!like(c.g, b.g, 1)) continue; const rg = (a.y - 2 * b.y + c.y) / (VM_G * dt * dt); if (rg < 3) continue;
@@ -3825,8 +3992,8 @@ function vmFalls(C, S) {
     if (!fit()) continue;
     // on from both ends in turn: up to two frames without it, or 0.6 s where it's out of the picture
     const E = [{k: s.c.k, d: 1, m: 0, o: 0}, {k: s.a.k, d: -1, m: 0, o: 0}];
-    while (!E[0].z || !E[1].z) for (const e of E) { if (e.z) continue; const k = e.k + e.d * (e.m + e.o + 1), q = k >= 0 && k < N ? pick(k, e.m + Math.min(3, e.o / 3)) : null;
-      if (q) { add(q); e.k = k; e.m = e.o = 0; fit() } else if (k < 0 || k >= N) e.z = true; else if (off(k)) { if (++e.o > 0.6 * fps) e.z = true } else if (++e.m > 2) e.z = true }
+    while (!E[0].z || !E[1].z) for (const e of E) { if (e.z) continue; const k = e.k + e.d * (e.m + e.o + 1), q = k >= N0 && k < N ? pick(k, e.m + Math.min(3, e.o / 3)) : null;
+      if (q) { add(q); e.k = k; e.m = e.o = 0; fit() } else if (k < N0 || k >= N) e.z = true; else if (off(k)) { if (++e.o > 0.6 * fps) e.z = true } else if (++e.m > 2) e.z = true }
     P.sort((p, q) => p.k - q.k);
     for (let i = 0; i < 2; i++) { const e = P.map(q => { const p = at(q.t - u0); return Math.hypot(q.x - p[0], q.y - p[1]) }), m = Math.max(...e); if (m > Math.max(2, 0.35 * r) && P.length > 5) { P.splice(e.indexOf(m), 1); fit() } else break }
     const n = P.length, t0 = P[0].t, t1 = P[n - 1].t; if (n < 5 || t1 - t0 < 0.13) continue;
@@ -3835,6 +4002,10 @@ function vmFalls(C, S) {
     let vis = 0; for (let j = P[0].k; j <= P[n - 1].k; j++) if (has.has(j) || !off(j)) vis++; if (n / vis < 0.5) continue;
     for (const q of P) used.add(q);
     out.push({t0, t1, n, nb, r, g, k, rms, sag: Y[2] * (t1 - t0) ** 2 / 8 / r, apex: u0 - Y[1] / Y[2], Y2: Y[2], v: n * (1 - 1.5 * rms) * Math.min(1, 0.5 + nb / 6), P}) }
+  return vmKeep(out);
+}
+// of falls that are one another, the best
+function vmKeep(out) {
   out.sort((p, q) => q.v - p.v); const keep = [];
   for (const a of out) if (!keep.some(b => Math.min(a.t1, b.t1) - Math.max(a.t0, b.t0) > 0.5 * (a.t1 - a.t0) && a.P.filter(p => b.P.some(q => q.k === p.k && Math.hypot(q.x - p.x, q.y - p.y) < 0.6 * b.r)).length >= 2)) keep.push(a);
   return keep.sort((p, q) => p.t0 - q.t0);
@@ -3881,8 +4052,14 @@ const vmS = x => 1 / (1 + Math.exp(-x));
 const vmP1 = q => q.like > 0 ? vmS(-4.056 + 0.601 * q.v + 1.029 * Math.log(q.sag) + 0.044 * Math.abs(Math.log(q.k / VM_EDGE)) - 1.021 * (q.nb >= 2 ? 1 : 0) + 0.629 * q.like) : 0;
 const vmP2 = q => vmS(-0.72 + 0.281 * q.v + 1.868 * Math.log(q.sag) - 0.082 * (q.vis - q.n) - 6.83 * q.rms - 0.064 * q.n);
 // all of it: {F: [{t0, t1, apex, p}], look: {r, g, G}} (F's best where two overlap)
+// (the falls of a run of frames read in one go are found once: C.runs keeps them until there's more of that run)
+function vmFallsBy(C, S) {
+  if (!C.did) return vmFalls(C, S); const old = C.runs || new Map(), now = C.runs = new Map(); let all = [];
+  for (let k = 0; k < S.length; k++) { if (!C.did[k]) continue; let e = k; while (e + 1 < S.length && C.did[e + 1]) e++; const n = k + '-' + e, F = old.get(n) || vmFalls(C, S, k, e); now.set(n, F); all = all.concat(F); k = e }
+  return now.size > 1 ? vmKeep(all) : all;
+}
 function vmFind(C) {
-  const S = vmSpots(C), A = vmFalls(C, S), worth = F => F.reduce((s, f) => s + Math.max(0, f.v - 4), 0); let left = A.map(a => ({...a})), best = null;
+  const S = vmSpots(C), A = vmFallsBy(C, S), worth = F => F.reduce((s, f) => s + Math.max(0, f.v - 4), 0); let left = A.map(a => ({...a})), best = null;
   for (let i = 0; i < 3 && left.length; i++) { const K = vmLook(left); if (!K || !(K.s > 0)) break; const mine = left.filter(a => a.like > 0);
     const mid = (Z, d) => { Z.sort((p, q) => p[0] - q[0]); const tot = Z.reduce((s, q) => s + q[1], 0); let c = 0; for (const q of Z) { c += q[1]; if (c >= tot / 2) return q[0] } return d };
     const Gr = VM_G * K.r * VM_EDGE, L = {r: K.r, g: [0, 1, 2].map(j => vmMed(mine.filter(a => a.like > 0.5).map(a => a.g[j]))), G: Math.min(1.2 * Gr, Math.max(0.82 * Gr, mid(mine.map(a => [a.Y2, Math.max(0.01, a.v - 4) * a.like]), Gr)))};
@@ -3953,20 +4130,21 @@ function vmSound(land, ons, dur, d) {
 // how: what's known of the date. 'near': the clocks were just compared, so it's good to about a second (of 27 clips the first frame came from
 // 0.5 s before it to 1 s after). 'old': compared some time ago, so to 10 s. 'cut': the clip may have lost its start, and be up to two minutes
 // later; that takes three tosses and more to say for it.
-// {B, sure, strong (sure enough to overrule Ishi), lead: over any place more than 0.14 s away, worth, n: tosses seen of m, h: landings heard}
+// {B, d, d2: that place and the next best as shifts, sure, strong (sure enough to overrule Ishi), lead: over any place more than 0.14 s away, worth, n: tosses seen of m, h: landings heard}
 const VM_WM = 1.4, VM_HOW = {near: {lo: -2.2, hi: 1.7, lead: 5, worth: 4, n: 1}, old: {lo: -11, hi: 10.5, lead: 5.5, worth: 5, n: 1}, cut: {lo: -121, hi: 1.7, lead: 7, worth: 10, n: 3}};
-function vmPlace(F, ons, tries, rp, B0, dur, how, W) {
+function vmPlace(F, ons, tries, rp, B0, dur, how, W, N) {              // N: vmRare's, where there's one, instead of ons
   W = W || [[0, dur]]; const H = VM_HOW[how || 'near'], T = [], land = [], from = B0 - (H.hi + 6) * 1000, to = B0 + (dur - H.lo + 45) * 1000;
   for (const a of tries) { if (a.t < from || a.t > to) continue; for (const f of vmFlights(a, rp ? rp(a) : null)) T.push({...f, a: (f.a - B0) / 1000, b: (f.b - B0) / 1000});
     const h = a.hit != null ? a.hit : a.k == 1 ? a.t : null; if (a.k != 1 && a.k != 4) continue; if (h != null) land.push((h - B0) / 1000); for (const [dt] of a.stp || []) if (dt > 0 && dt < 40000) land.push((a.t - dt - B0) / 1000) }
   land.sort((x, y) => x - y); const LD = land.filter((x, i) => !i || x - land[i - 1] > 0.02); T.sort((p, q) => p.a - q.a); if (!T.length && !LD.length) return null;
   const date = d => { const e = d < -1 ? d + 1 : d > 0.5 ? d - 0.5 : 0; return how === 'cut' && d < -1 ? -3 : -e * e / (2 * (how === 'old' ? 9 : 0.0625)) }, L = [];
   for (let d = H.lo; d <= H.hi; d += 1 / 120) { const near = T.filter(f => f.b + d > -1 && f.a + d < dur + 1), LN = LD.filter(x => x + d > 0 && x + d < dur); if (!near.length && !LN.length) { L.push({d, m: {s: 0, n: 0, m: 0}, v: date(d)}); continue }
-    const m = vmMove(F, near, d, W); L.push({d, m, v: VM_WM * m.s + vmSound(LN, ons, dur, d) + date(d)}) }
-  let b = L[0]; for (const l of L) if (l.v > b.v) b = l; let s2 = -1e9; for (const l of L) if (Math.abs(l.d - b.d) > 0.14 && l.v > s2) s2 = l.v;
+    const m = vmMove(F, near, d, W); let s = 0; if (N) for (const l of LN) { if (l + d > 0.03 && l + d < dur - 0.03) s += vmHeard(N, l + d) } else s = vmSound(LN, ons, dur, d); L.push({d, m, v: VM_WM * m.s + s + date(d)}) }
+  let b = L[0]; for (const l of L) if (l.v > b.v) b = l; let s2 = -1e9, d2 = null; for (const l of L) if (Math.abs(l.d - b.d) > 0.14 && l.v > s2) { s2 = l.v; d2 = l.d }
   // to the hundredth: by the sounds that meet its landings, where there are any
   const E = []; for (const x of LD) { let m = 9; for (const o of ons) if (Math.abs(o.t - x - b.d) < Math.abs(m)) m = o.t - x - b.d; if (Math.abs(m) < 0.035) E.push(m) } const d = b.d + (E.length ? vmMed(E) : 0), lead = b.v - s2;
-  return {B: B0 - d * 1000, sure: lead >= H.lead && b.v >= H.worth && b.m.n >= H.n, strong: lead >= 10 && b.v >= 10 && b.m.n >= 2 && b.m.n + E.length >= 5, lead, worth: b.v, n: b.m.n, m: b.m.m, h: E.length, how: how || 'near'};
+  // (by how sudden its sounds are, they say more than the loud ones did, so it takes a little more to be sure: video page 53)
+  return {B: B0 - d * 1000, d: b.d, d2, sure: lead >= H.lead + (N ? how === 'old' ? 0.5 : 1 : 0) && b.v >= H.worth + (N ? how === 'old' ? 1 : 2 : 0) && b.m.n >= H.n, strong: lead >= 10 && b.v >= 10 && b.m.n >= 2 && b.m.n + E.length >= 5, lead, worth: b.v, n: b.m.n, m: b.m.m, h: E.length, how: how || 'near'};
 }
 
 // ================================================================ in the page
@@ -3975,44 +4153,86 @@ function vmCan() {
   if (VD.slow || VDH.demo || VD.B0 == null || !VD.atts || !vdTrailOk()) return false;
   const H = VM_HOW[VD.fresh ? 'near' : 'old']; return VD.atts.some(t => (t.k == 1 || t.k == 4) && t.t > VD.B0 - H.hi * 1000 && (t.hit != null ? t.hit : t.t) < VD.B0 + (VD.dur - H.lo) * 1000);
 }
-// what to read of the clip: all of a short one; of a long one, round up to ten of Ishi's tosses where the date puts them, or where that's
-// good to 10 s only, the 24 s with the most sounds in them
+// where to look next: {w: [from, to] (s), k: what for}, or null. A clip isn't read from end to end, but until its place is sure (video page 52).
+// T: Ishi's tosses, by the clip's seconds if the date's guess were right; W: what's been read; r: the place as it stands (vmPlace).
+//  'toss': round the tosses by the date, where most of them come for the least reading. Where the date is good to 10 s only, 'part': 3 s at a time,
+//          those with the most sounds first
+//  'tell': once a place looks likely, just where it has a toss and the next best has none, or the other way round: that settles it soonest
+//  'rest': what's left of a short clip, where that could still say something: a clip that lost its start may be up to two minutes later (vmPlace's
+//          'cut'), but only three tosses or more can say so
 const VM_ALL = 24;
-function vmParts(T, ons, dur, how) {
-  if (dur <= VM_ALL) return [[0, dur]];
-  const L = how === 'near' ? T.filter(f => !f.soft && !f.rest && f.b > 0.5 && f.a < dur - 0.5) : [];
-  if (L.length < 3) { let s = 0, n = -1; for (const o of [{t: 0.5}, ...ons]) { const a = Math.max(0, Math.min(dur - VM_ALL, o.t - 0.5)), k = ons.filter(q => q.t >= a && q.t <= a + VM_ALL).length; if (k > n) { n = k; s = a } } return [[s, s + VM_ALL]] }
-  const P = L.length <= 10 ? L : Array.from({length: 10}, (_, i) => L[Math.round(i * (L.length - 1) / 9)]), W = [];
-  for (const f of P) { const a = Math.max(0, f.a - 1.3), b = Math.min(dur, f.b + 0.8), w = W[W.length - 1]; if (w && a < w[1] + 0.5) w[1] = Math.max(w[1], b); else W.push([a, b]) }
-  return W;
+function vmNext(T, ons, dur, how, W, r) {
+  const left = (x, y, V) => { let s = y - x; for (const w of V || W) s -= Math.max(0, Math.min(y, w[1]) - Math.max(x, w[0])); return Math.max(0, s) }, TS = T.filter(f => !f.soft && !f.rest); let best = null; const better = (v, w, k) => { if (!best || v > best.v) best = {v, w, k} };
+  if (r && r.n && r.d2 != null && r.lead >= 2 && r.worth >= 2) { for (const [d, e] of [[r.d, r.d2], [r.d2, r.d]]) for (const f of TS) { if (f.tail) continue; const a = f.a + d, b = f.b + d, see = Math.min(b, dur) - Math.max(a, 0), x = Math.max(0, a - 0.12), y = Math.min(dur, b + 0.12); if (see < 0.2 || left(x, y) < 0.05) continue;
+      if (TS.some(g => !g.tail && Math.abs((g.a + g.b) / 2 + e - (a + b) / 2) < 0.1)) continue; better(Math.min(1, see / 0.35) / (left(x, y) + 0.33), [x, y], 'tell') } if (best) return best }
+  if (how === 'near') { const wide = f => [Math.max(0, f.a - 1.15), Math.min(dur, f.b + 0.65)], L = TS.filter(f => f.b > 0.3 && f.a < dur - 0.3).map(f => { const w = wide(f); return {w, v: f.tail ? 0.5 : Math.max(0.4, Math.min(1.2, (f.b - f.a) / 0.4)), l: left(w[0], w[1])} });
+    if (dur <= VM_ALL || W.length < 10) for (const q of L) { if (q.l < 0.1) continue; const V = vmJoin(W.concat([q.w])); let g = 0; for (const z of L) g += z.v * (z.l - left(z.w[0], z.w[1], V)) / (z.w[1] - z.w[0]); better(g / (q.l + 0.33), q.w, 'toss') } if (best) return best }
+  if (dur > VM_ALL && (how === 'near' && TS.length || W.reduce((s, w) => s + w[1] - w[0], 0) >= VM_ALL)) return null;
+  if (how === 'near' && !(r && r.sure) && !TS.some(f => f.a > -1 && f.a < 121 && TS.filter(g => g.a >= f.a && g.b <= f.a + dur).length >= 3)) return null;
+  for (let a = 0; a < dur - 0.1; a += 3) { const b = Math.min(dur, a + 3), l = left(a, b); if (l > 0.1) better(ons.filter(o => o.t >= a && o.t < b).length + l / 10 + (l < 1 ? 3 : 0), [a, b], how === 'near' ? 'rest' : 'part') }
+  return best;
 }
+// enough read, after n parts: clearly sure, or sure with nothing left but the rest. A place that only some of the clip was asked about can look
+// better than it is, and most of all where it took many questions, or where many sounds are no landing's (noisy): there it takes more, or all of it
+const vmNoisy = (ons, dur) => ons.length > 1.5 * dur;
+const vmEnough = (r, next, n, noisy) => !!r && r.sure && (!next || (n > 2 || noisy ? r.lead >= 9 && r.worth >= 8 : r.lead >= 7 && r.worth >= 6 || next.k === 'rest' && r.lead >= 6 && r.worth >= 5));
+// a part to read, on to its neighbours where there's hardly anything between
+const vmMeet = (W, w) => { const o = w.slice(); for (const q of W) { if (w[0] > q[1] && w[0] - q[1] < 0.35) o[0] = Math.min(o[0], q[1]); if (q[0] > w[1] && q[0] - w[1] < 0.35) o[1] = Math.max(o[1], q[0]) } return o };
+// parts laid together: those that meet, or nearly, are one
+function vmJoin(L) { const W = []; for (const w of L.slice().sort((p, q) => p[0] - q[0])) { const l = W[W.length - 1]; if (l && w[0] < l[1] + 0.35) l[1] = Math.max(l[1], w[1]); else W.push([w[0], w[1]]) } return W }
 let vmCv = null, vmG2 = null;
-// the frames of those parts, their spots (vmReader); null when stopped
-async function vmRead(W0, fps, live, prog) {
-  const v = $('vd-clip'), vw = v.videoWidth, vh = v.videoHeight; if (!vw || !vh) return null; const sc = Math.min(1, 360 / Math.min(vw, vh)), W = Math.round(vw * sc / 2) * 2, H = Math.round(vh * sc / 2) * 2;
+// where the frames come from, and go: a canvas of their size, and the reader. {C, one(from, to): reads what isn't yet of that part, false when stopped}
+function vmOpen(live) {
+  const v = $('vd-clip'), vw = v.videoWidth, vh = v.videoHeight; if (!vw || !vh) return null; const sc = Math.min(1, 360 / Math.min(vw, vh)), W = Math.round(vw * sc / 2) * 2, H = Math.round(vh * sc / 2) * 2, fps = Math.min(VM_FPS, VD.fps || 30);
   if (!vmCv) vmCv = document.createElement('canvas'); if (vmCv.width !== W || vmCv.height !== H || !vmG2) { vmCv.width = W; vmCv.height = H; vmG2 = vmCv.getContext('2d', {willReadFrequently: true}) }
-  const C = vmReader(W, H, fps, Math.ceil(VD.dur * fps) + 1), K = W0.map(w => [Math.ceil(w[0] * fps), Math.min(Math.floor(w[1] * fps), Math.floor((VD.dur - 0.02) * fps))]), all = K.reduce((s, q) => s + q[1] - q[0] + 1, 0); let i = 0;
-  for (const [a, b] of K) { for (let k = a; k <= b; k++) { const ok = await veSeek(v, k / fps + 0.3 / Math.max(fps, VD.fps || 30)); if (!live()) return null; if (ok) { const px = await vePic(v, vmG2, W, H); if (!live()) return null; C.give(k, px.slice()) } if (i++ % 5 === 0) prog(i / all) } C.done() }
-  C.n = i; return C;
+  const last = Math.floor((VD.dur - 0.02) * fps), C = vmReader(W, H, fps, Math.ceil(VD.dur * fps) + 1), O = {C, n: 0, live};
+  O.one = async (from, to, prog) => { const a = Math.max(0, Math.ceil(from * fps)), b = Math.min(last, Math.floor(to * fps));
+    for (let k = a; k <= b; k++) { if (C.did[k]) continue; let e = k; while (e < b && !C.did[e + 1]) e++;             // a run of them, with 5 either side to tell what moved
+      for (let j = Math.max(0, k - 5); j <= Math.min(last, e + 5); j++) { const ok = await veSeek(v, j / fps + 0.3 / Math.max(fps, VD.fps || 30)); if (!O.live()) return false; if (ok) { const px = await vePic(v, vmG2, W, H); if (!O.live()) return false; C.give(j, VD.rd ? px : px.slice()); await C.room() } if (O.n++ % 4 === 0 && prog) prog((j - a) / Math.max(1, b - a)) }
+      await C.done(); if (!O.live()) return false; C.did.fill(1, k, e + 1); k = e } return true };      // (the clip's first and last few have nothing on one side: once is enough)
+  return O;
 }
-// the whole look, once per clip: VD.mv = {on: running, stop: set to end it, r: the place (vmPlace), F: what falls, s: seconds it took}. A place
-// it's sure of is the clip's (VD.al.mv); one the sounds were sure of in a noisy clip needs its word (VD.al.ok)
+// the whole look, once per clip: VD.mv = {on: running, stop: set to end it, r: the place (vmPlace), F: what falls, W: the parts read, s: seconds it
+// took}. A place it's sure of is the clip's (VD.al.mv); one the sounds were sure of in a noisy clip needs its word (VD.al.ok)
 async function vmRun(tok) {
-  const M = VD.mv = {on: true, stop: false}, t0 = Date.now(), live = () => tok === VD.tok && !M.stop; let rd = null; vdEnhShow(); vdProg(0); vdWake(true);
+  const M = VD.mv = {on: true, stop: false, W: []}, t0 = Date.now(), live = () => tok === VD.tok && !M.stop; let rd = null; vdEnhShow(); vdProg(0); vdWake(true);
   try {
     const v = $('vd-clip'); try { await v.play(); v.pause() } catch (e) {}
     if (typeof vfPics === 'function') try { rd = VD.rd = await vfPics(true) } catch (e) { M.no = String(e && e.message || e) }
     if (!live()) return;
     const how = VD.fresh ? 'near' : 'old', rp = new Map(), T = [];
     for (const a of VD.atts) if (Math.abs(a.t - VD.B0 - VD.dur * 500) < VD.dur * 500 + 170000) { rp.set(a, VDH.replay ? await VDH.replay(a.id, a.t) : null); for (const f of vmFlights(a, rp.get(a))) T.push({...f, a: (f.a - VD.B0) / 1000, b: (f.b - VD.B0) / 1000}) }
-    if (!live()) return;
-    const W = vmParts(T.sort((p, q) => p.a - q.a), VD.ons, VD.dur, how), C = await vmRead(W, Math.min(VM_FPS, VD.fps || 30), live, x => vdProg(x)); if (!C || !live()) return;
-    const Q = vmFind(C), at = h => vmPlace(Q.F, VD.ons, VD.atts, a => rp.get(a), VD.B0, VD.dur, h, W); let r = at(how); if (!r || !r.sure) { const c = at('cut'); if (c && c.sure) r = c }
-    M.F = Q.F; M.r = r; M.n = C.n; M.W = C.W; M.H = C.H; M.rp = rp; const al = VD.al;
+    const O = live() && vmOpen(live); if (!O) return; M.O = O; M.rp = rp;
+    const at = h => vmPlace(M.F, VD.ons, VD.atts, a => rp.get(a), VD.B0, VD.dur, h, M.W, VD.rare), all = Math.min(VD.dur, VM_ALL), noisy = vmNoisy(VD.ons, VD.dur); let r = null, had = 0; M.F = [];
+    // a part at a time, until it's sure. (The bar: most clips are done long before all of it is read, so it's ahead of what was)
+    for (let i = 0; i < 40; i++) { const q = vmNext(T, VD.ons, VD.dur, how, M.W, r); if (!q || vmEnough(r, q, i, noisy)) break; const w = vmMeet(M.W, q.w), n = w[1] - w[0];
+      if (!await O.one(w[0], w[1], x => vdProg(1 - (1 - Math.min(1, (had + x * n) / all)) ** 2.5))) return; had += n; M.W = vmJoin(M.W.concat([w])); const Q = vmFind(O.C); M.F = Q.F; M.look = Q.look; r = at(how); (M.log = M.log || []).push([q.k, +w[0].toFixed(2), +w[1].toFixed(2), r ? +r.lead.toFixed(1) : null, r ? +r.worth.toFixed(1) : null, r ? r.n : null]) }
+    if (!r || !r.sure) { const c = at('cut'); if (c && c.sure) r = c }
+    M.r = r; M.n = O.n; const al = VD.al;
     if (r && r.sure) { VD.al = {B: r.B, n: r.n + r.h, s: r.worth, s2: r.worth - r.lead, mv: true, strong: r.strong}; VD.B = r.B; VD.by = 'move'; try { sessionStorage.setItem('sd.vd-mv', JSON.stringify({sig: vdSig(VD.f), B: VD.B, al: VD.al})) } catch (e) {} }
     else if (al && r && r.lead >= 3 && Math.abs(r.B - al.B) < 60) al.ok = true;
   } catch (e) { M.no = String(e && e.message || e) } finally { M.on = false; M.s = (Date.now() - t0) / 1000; if (rd) { M.rd = rd.n; rd.close() } if (live()) { vdProg(null); vdWake(false) } }
   if (!live() || VD.busy) return; vdReplan(); await vdStill(tok); if (live() && !VD.busy) vdReady();
+}
+// for Use video: the tosses that weren't read, now that it's known where each one is (their falls say which landings can be looked at, and give the
+// path of a try that has none otherwise). Part of its work, so its words and bar are vdEnhance's
+async function vmMore(tok, prog) {
+  if (VD.slow || VDH.demo || !vdTrailOk()) return; const M = VD.mv = VD.mv || {on: false, W: []}, live = () => tok === VD.tok, L = [], T = []; M.rp = M.rp || new Map(); M.W = M.W || [];
+  for (const p of VD.plan) if (!M.rp.has(p.a)) M.rp.set(p.a, VDH.replay ? await VDH.replay(p.a.id, p.a.t) : null);
+  if (!live()) return; const O = M.O = M.O || vmOpen(live); if (!O) return; O.live = live;
+  for (const p of VD.plan) for (const f of vmFlights(p.a, M.rp.get(p.a))) { if (f.soft || f.rest) continue; const b = (f.b - VD.B) / 1000, a = f.tail ? b - 1.1 * f.n : (f.a - VD.B) / 1000; if (b > 0.2 && a < VD.dur - 0.2) { L.push([Math.max(0, a - 0.25), Math.min(VD.dur, b + 0.15)]); T.push([a, b]) } }
+  const W = vmJoin(L); let rd = null; if (!VD.rd && typeof vfPics === 'function') try { rd = VD.rd = await vfPics(true) } catch (e) {}
+  try { for (let i = 0; i < W.length; i++) if (!await O.one(W[i][0], W[i][1], x => prog && prog((i + x) / W.length))) return } finally { if (rd) rd.close() }
+  M.W = vmJoin(M.W.concat(W)); const Q = vmFind(O.C); M.F = Q.F; M.look = Q.look;
+  // how well the look is told: how many of Ishi's tosses (n of of) something like it was seen falling in, in how many falls, the plainest's p
+  const K = M.look, own = K ? M.F.filter(q => q.p > 0.5 && Math.abs(Math.log(q.r / K.r)) < 0.35 && Math.abs(q.g[0] - K.g[0]) < 0.1 && Math.abs(q.g[1] - K.g[1]) < 0.1 && T.some(t => Math.min(q.t1, t[1] + 0.05) - Math.max(q.t0, t[0] - 0.06) > 0.7 * (q.t1 - q.t0))) : [];
+  M.told = {falls: own.length, n: T.filter(t => own.some(q => Math.min(q.t1, t[1] + 0.05) - Math.max(q.t0, t[0] - 0.06) > 0.7 * (q.t1 - q.t0))).length, of: T.length, p: own.length ? Math.max(...own.map(q => q.p)) : 0};
+}
+// where what falls is at the clip's second t, of these falls: {x, y, p} in px of a picture W wide, or null
+function vmAt(t, W, F) {
+  const C = VD.mv.O.C, k = W / C.W; let b = null;
+  for (const q of F) { if (t < q.t0 - 1e-3 || t > q.t1 + 1e-3 || b && b.p >= q.p) continue; const u0 = (q.t0 + q.t1) / 2, X = q.X = q.X || vmQuad(q.P, u0, 'x'), Y = q.Y = q.Y || vmQuad(q.P, u0, 'y'), u = t - u0; if (X && Y) b = {p: q.p, x: k * (X[0] + X[1] * u + X[2] * u * u / 2), y: k * (Y[0] + Y[1] * u + Y[2] * u * u / 2)} }
+  return b;
 }
 // the place it found, kept in this tab: the page is opened anew after a trip to Ishi with the video's changes, and the clip isn't read again for it
 function vmKept() {
@@ -4022,9 +4242,9 @@ function vmKept() {
 // each toss of Ishi's in which something was seen falling, its dots along that fall, on to the landing where that's a frame or two off. A run
 // whose steps aren't on the phone has them all. Returns how many tries got one (VD.trail, as vdTrailRun's: src 'f')
 function vmPaths() {
-  const M = VD.mv, used = new Set(); if (!M || !M.F || !VD.al || !VD.al.mv) return 0; if (!VD.trail) VD.trail = new Map(); let n = 0;
+  const M = VD.mv, used = new Set(); if (!M || !M.F || !M.O || !M.rp || !(VD.al && VD.al.mv) && !VD.unsure) return 0; const {W: MW, H: MH} = M.O.C; if (!VD.trail) VD.trail = new Map(); let n = 0;
   const dots = (q, end) => { const u0 = (q.t0 + q.t1) / 2, X = vmQuad(q.P, u0, 'x'), Y = vmQuad(q.P, u0, 'y'), D = [], fps = Math.min(60, VD.fps || 30); if (!X || !Y) return D;
-    for (let k = Math.ceil(q.t0 * fps - 0.01); k / fps <= end + 0.005; k++) { const t = k / fps, u = t - u0, x = (X[0] + X[1] * u + X[2] * u * u / 2) / M.W, y = (Y[0] + Y[1] * u + Y[2] * u * u / 2) / M.H; if (x > 0 && x < 1 && y > 0 && y < 1) D.push({t, x, y, src: 'f', sure: 1}) } return D };
+    for (let k = Math.ceil(q.t0 * fps - 0.01); k / fps <= end + 0.005; k++) { const t = k / fps, u = t - u0, x = (X[0] + X[1] * u + X[2] * u * u / 2) / MW, y = (Y[0] + Y[1] * u + Y[2] * u * u / 2) / MH; if (x > 0 && x < 1 && y > 0 && y < 1) D.push({t, x, y, src: 'f', sure: 1}) } return D };
   for (const p of VD.plan) { if (VD.trail.has(p.a.id)) continue; const D = [];
     for (const f of vmFlights(p.a, M.rp.get(p.a))) { if (f.soft || f.rest) continue; const b = (f.b - VD.B) / 1000, a = f.tail ? b - 1.1 * f.n : (f.a - VD.B) / 1000;
       for (const q of M.F) { if (q.p < 0.45 || used.has(q) || q.t1 > b + 0.08 || Math.min(q.t1, b) - Math.max(q.t0, a) < 0.55 * (q.t1 - q.t0)) continue; used.add(q); D.push(...dots(q, b > q.t1 && b - q.t1 < 0.075 ? b : q.t1)) } }
@@ -4033,6 +4253,139 @@ function vmPaths() {
 }
 // a landing at h (the clip's s) that the movement shows: something fell until just then
 const vdSeenAt = h => !!(VD.al && VD.al.mv && VD.mv && VD.mv.F && VD.mv.F.some(q => q.p > 0.5 && q.t1 > h - 0.1 && q.t1 < h + 0.07));
+
+// video_track.js -- following the tama through a clip by what it looks like where it falls, and by how a thing can move (CodeGen, Dec 25; video
+// page 53)
+//
+// Until now the tama was followed by its colour: grey, or one learned from round things (video_find.js). Where other things are
+// grey, or the light is warm, that finds one of them. The search that places a clip (video_move.js) knows better which thing is the tama: the one that falls, as
+// gravity has it, just when Ishi says so. So where the grey rule isn't sure of itself:
+//  1. what falls gives the tama's look in this clip, its colour and its size (VD.mv.look);
+//  2. in every frame of a try, the ten spots most like that (vqSpots), each with how likely it is the tama. How to weigh a spot was learned from
+//     7,600 frames of 56 clips, where the fall says where the tama is; on clips it hadn't learned from, the tama came first in 3 frames of 4;
+//  3. through those, and along the falls, the likeliest way a thing can go (vqWay): no jump that a hand or a string couldn't give it;
+//  4. what moves just as the room does isn't the tama (vqRoom; vqShift says how the phone itself moved). Out with it, and once more;
+//  5. only the stretches it's sure of count (vqSure): where the tama is hidden or out of the picture there's no dot.
+// Ishi's replay isn't needed for any of it, so a try without one gets its path too. On clips where the old way is sure, the two agree within three
+// quarters of the tama's radius on 93 dots of 100.
+'use strict';
+const VQ_FPS = 30, VQ_N = 10;                                     // frames read a second (vmOpen's), and spots kept in each
+const VQ_L = {n: 4.8, logc: -0.196, u: -0.946, loguc: -0.174, da2: -1.07, db2: -1.863, dv2: -1.481, z2: -0.31, z: 0.134, below: 0.914, sc: 4.153, lograre: -0.303, one: -3.768};
+const VQ_GAP = 8, VQ_MISS = 0.15, VQ_ACC = 45 / 0.031, VQ_V = 145, VQ_KEEP = 14;   // frames it may go unseen; what each costs; the pull a hand gives it easily (45 m/s²), a usual speed (4.5 m/s), both in its radii; ways kept to each spot
+
+// the spots of a frame most like K (the look: {r: px, g: vbLg's three}): [[x, y, r, how likely it's the tama, something dark under it 0 to 1]], best first
+function vqSpots(px, W, H, K) {
+  const w = W >> 1, h = H >> 1, I2 = vbSums(vbHalf(px, W, H), w, h), I = vbSums(px, W, H), v = Math.exp(K.g[2]), gate = {lo: 0.45 * v, hi: 1.7 * v, a: K.g[0], b: K.g[1], d: 0.16}, Q = [], out = [], R = [];
+  for (const k of [0.68, 0.82, 1, 1.2, 1.42]) { const r = k * K.r; for (const p of vbSpots(I2, r / 2, 2, w - 3, 2, h - 3, 24, gate)) { const b = vbRays(I, 2 * p.x + 0.5, 2 * p.y + 0.5, r, 0.05, true); if (b && b.n >= 6) { b.sc = p.sc; b.q = b.n / 24 + p.sc; Q.push(b) } } }
+  Q.sort((p, q) => q.q - p.q);
+  for (const p of Q.slice(0, 60)) { const b = vbRays(I, p.x, p.y, p.r, 0.05); if (!b || b.n < 7 || b.r < 0.5 * K.r || b.r > 1.9 * K.r || out.some(q => Math.hypot(q.x - b.x, q.y - b.y) < 0.3 * K.r && Math.abs(Math.log(q.r / b.r)) < 0.2)) continue; b.sc = p.sc; out.push(b) }
+  if (!out.length) return []; const rare = vbRare(px, W, H), L = VQ_L;
+  for (const b of out) { const g = vbLg(b.col), z = Math.log(b.r / K.r); b.p = 1 / (1 + Math.exp(-(L.n * b.n / 24 + L.logc * Math.log(Math.max(b.c, 0.02)) + L.u * b.u + L.loguc * Math.log(Math.max(b.uc, 0.0015)) + L.da2 * ((g[0] - K.g[0]) / 0.1) ** 2 + L.db2 * ((g[1] - K.g[1]) / 0.1) ** 2 + L.dv2 * ((g[2] - K.g[2]) / 0.4) ** 2 + L.z2 * (z / 0.3) ** 2 + L.z * z + L.below * b.below + L.sc * b.sc + L.lograre * Math.log(Math.max(rare(b.col), 1e-3)) + L.one))) }
+  out.sort((p, q) => q.p - p.p); for (const b of out) if (!R.some(q => Math.hypot(q[0] - b.x, q[1] - b.y) < 0.5 * K.r)) { R.push([b.x, b.y, b.r, b.p, b.below]); if (R.length >= VQ_N) break }
+  return R;
+}
+// how the picture as a whole moved from a to b, two frames' light, one after the other: [dx, dy], or null. Small patches are looked for near where
+// they were, and the move that most of them share is the room's: what moves by itself goes its own ways
+function vqShift(a, b, W, H) {
+  const S = 16, R = 9, D = [], P = new Int32Array(64);
+  for (let by = 4; by + S < H - 4; by += Math.floor((H - S - 8) / 13)) for (let bx = 4; bx + S < W - 4; bx += Math.floor((W - S - 8) / 9)) {
+    let i = 0, hx = 0, hy = 0; for (let y = 0; y < S; y += 2) for (let x = 0; x < S; x += 2) P[i++] = a[(by + y) * W + bx + x];
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const q = P[y * 8 + x]; if (x < 7) hx += Math.abs(P[y * 8 + x + 1] - q); if (y < 7) hy += Math.abs(P[y * 8 + x + 8] - q) } if (Math.min(hx, hy) < 123) continue;      // (it has to show a move both ways)
+    const cost = (dx, dy) => { const x0 = bx + dx, y0 = by + dy; if (x0 < 0 || y0 < 0 || x0 + S > W || y0 + S > H) return 1e9; let s = 0, i = 0; for (let y = 0; y < S; y += 2) for (let x = 0; x < S; x += 2) s += Math.abs(b[(y0 + y) * W + x0 + x] - P[i++]); return s };
+    let bs = 1e9, X = 0, Y = 0; for (let dy = 1 - R; dy < R; dy += 2) for (let dx = 1 - R; dx < R; dx += 2) { const c = cost(dx, dy); if (c < bs) { bs = c; X = dx; Y = dy } }
+    const x0 = X, y0 = Y; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const c = cost(x0 + dx, y0 + dy); if (c < bs) { bs = c; X = x0 + dx; Y = y0 + dy } }
+    if (bs > 896) continue; const sub = (p, q) => { const e = p + q - 2 * bs; return e > 0 && p < 1e8 && q < 1e8 ? 0.5 * (p - q) / e : 0 }; D.push([X + sub(cost(X - 1, Y), cost(X + 1, Y)), Y + sub(cost(X, Y - 1), cost(X, Y + 1))]) }
+  if (D.length < 6) return null; let M = []; for (const c of D) { const N = D.filter(q => Math.abs(q[0] - c[0]) < 0.8 && Math.abs(q[1] - c[1]) < 0.8); if (N.length > M.length) M = N }
+  return [M.reduce((s, q) => s + q[0], 0) / M.length, M.reduce((s, q) => s + q[1], 0) / M.length];
+}
+// all of that for one frame, for a helper beside the page (vmHelp): c its spots, s the shift from the frame before (its light lp), and where they
+// aren't known yet, what's only there now (vmMovers)
+function vqFrame(px, l, lp, a3, c3, a5, c5, W, H, K) { return {c: vqSpots(px, W, H, K), s: lp ? vqShift(lp, l, W, H) : null, m3: a3 && c3 ? vmMovers(a3, l, c3, px, W, H) : null, m5: a5 && c5 ? vmMovers(a5, l, c5, px, W, H) : null} }
+
+// the likeliest way through S, the frames' spots [[{x, y, e: what it's worth}]], one list a frame, r the tama's radius: {v, P: [{k, ...the spot}]}.
+// Each spot keeps the best few ways to it, by where they came from, so that a turn can be weighed: hit(k): something struck it about then
+function vqWay(S, r, hit) {
+  const N = S.length, dt = 1 / VQ_FPS, B = S.map(L => L.map(() => [])); let best = null;
+  const put = (k, c, s) => { const L = B[k][c]; if (L.length < VQ_KEEP) L.push(s); else { let m = 0; for (let i = 1; i < L.length; i++) if (L[i].v < L[m].v) m = i; if (s.v > L[m].v) L[m] = s } if (!best || s.v > best.v) best = s };
+  for (let k = 0; k < N; k++) for (let c = 0; c < S[k].length; c++) { const q = S[k][c]; put(k, c, {v: q.e, k, c, p: null, vx: 0, vy: 0});
+    for (let j = Math.max(0, k - VQ_GAP - 1); j < k; j++) { const d2 = (k - j) * dt; for (let b = 0; b < S[j].length; b++) { const w = S[j][b], dx = (q.x - w.x) / r, dy = (q.y - w.y) / r, d = Math.hypot(dx, dy); if (d > 290 * d2 + 0.6) continue;
+      let bv = -1e9, bs = null; for (const s of B[j][b]) { let t = s.v; if (!s.p) t -= 0.3 * (d / d2 / VQ_V) ** 2; else { const d1 = (j - s.p.k) * dt, a = Math.hypot(dx - s.vx * d2, dy - s.vy * d2), al = VQ_ACC * d2 * (d1 + d2) / 2 * (hit && hit(j) ? 3 : 1); t -= (Math.max(0, a - 0.35) / al) ** 2 } if (t > bv) { bv = t; bs = s } }
+      if (bs) put(k, c, {v: bv - VQ_MISS * (k - j - 1) + q.e, k, c, p: bs, vx: dx / d2, vy: dy / d2}) } } }
+  const P = []; for (let s = best; s; s = s.p) P.push({k: s.k, ...S[s.k][s.c]}); return {v: best ? best.v : 0, P: P.reverse()};
+}
+// the parts of a way that go just as the room does for 0.7 s or more (M: where the room is, a frame each): [[from, to, x, y in the room]]
+function vqRoom(P, M, r) {
+  const out = [];
+  for (let i = 0; i < P.length;) { let j = i; while (j < P.length && P[j].k - P[i].k <= 21) j++; const A = P.slice(i, j), T = A.map(p => p.k);
+    if (A.length >= 12 && T[T.length - 1] - T[0] >= 17) { const fit = V => { const n = V.length, m = T.reduce((a, b) => a + b, 0) / n, v = V.reduce((a, b) => a + b, 0) / n; let sx = 0, sy = 0; T.forEach((t, q) => { sx += (t - m) ** 2; sy += (t - m) * (V[q] - v) }); const b = sy / sx; return [b, Math.sqrt(V.reduce((a, q, z) => a + (q - v - b * (T[z] - m)) ** 2, 0) / n), v] }, a = fit(A.map(p => p.x - M[p.k][0])), b = fit(A.map(p => p.y - M[p.k][1]));
+      if (Math.hypot(a[1], b[1]) < 0.1 * r && Math.hypot(a[0], b[0]) < 0.025 * r) { out.push([T[0], T[T.length - 1], a[2], b[2]]); i = j; continue } }
+    i += 3 }
+  return out;
+}
+// the way without what belongs to the room
+function vqFollow(S, M, r, hit) {
+  let Y = vqWay(S, r, hit);
+  for (let n = 0; n < 5; n++) { let cut = 0; for (const [a, b, x, y] of vqRoom(Y.P, M, r)) for (let k = Math.max(0, a - 45); k < Math.min(S.length, b + 45); k++) { const m = S[k].length; S[k] = S[k].filter(q => q.f || Math.hypot(q.x - M[k][0] - x, q.y - M[k][1] - y) > 0.6 * r); cut += m - S[k].length }
+    if (!cut) break; Y = vqWay(S, r, hit) }
+  return Y.P;
+}
+// which of it to believe: stretches where the spots are well like the tama (over five frames either side), and what lies between two of them for up
+// to half a second, where it's not all doubt. Of those, the ones with a fall of the tama's in them, or long and far enough to be its, and what joins on
+// to one: a few spots by themselves are a bright thing in the room. r: the tama's radius. Marks P's own (ok), and gives it back
+function vqSure(P, r) {
+  const at = new Map(P.map(p => [p.k, p])), mean = (a, b) => { let s = 0; for (let k = a; k <= b; k++) { const p = at.get(k); s += p ? p.e : -VQ_MISS } return s / (b - a + 1) }, k0 = P.length ? P[0].k : 0, k1 = P.length ? P[P.length - 1].k : 0;
+  for (const p of P) p.ok = mean(Math.max(k0, p.k - 5), Math.min(k1, p.k + 5)) >= 0.8;
+  for (let i = 0; i < P.length; i++) { if (P[i].ok) continue; let j = i; while (j < P.length && !P[j].ok) j++; if (i > 0 && j < P.length && P[j].k - P[i - 1].k <= 15 && mean(P[i].k, P[j - 1].k) >= 0.3) for (let q = i; q < j; q++) P[q].ok = true; i = j }
+  const B = []; for (let i = 0; i < P.length; i++) { if (!P[i].ok) continue; let j = i; while (j < P.length && P[j].ok && (j === i || P[j].k - P[j - 1].k <= 3)) j++; const A = P.slice(i, j), far = Math.max(...A.map(p => Math.hypot(p.x - A[0].x, p.y - A[0].y))) / r; B.push({A, a: A[0].k, z: A[A.length - 1].k, good: A.filter(p => p.f).length > 2 || A.length >= 12 && far >= 4}); i = j - 1 }
+  for (let more = true; more;) { more = false; for (const b of B) if (!b.good && B.some(c => c.good && (b.a - c.z > 0 && b.a - c.z <= VQ_GAP + 1 || c.a - b.z > 0 && c.a - b.z <= VQ_GAP + 1))) b.good = more = true }
+  for (const b of B) if (!b.good) for (const p of b.A) p.ok = false;
+  return P;
+}
+// ================================================================ in the page
+// the tama's look is known: what fell in Ishi's tosses told it (vmMore), two times or more and in a good share of them, or once and plainly where
+// there was only one
+function vqKnows() { const M = VD.mv, t = M && M.told; return !!(M && M.look && t && (t.falls >= 2 && t.n >= 0.4 * t.of || t.falls === 1 && t.of === 1 && t.p >= 0.8)) }
+// is this clip one to follow that way? Where the grey rule isn't sure of itself (VD.unsure, vdLight)
+const vqOn = () => !!VD.unsure && vqKnows();
+// the frames of from to to (the clip's s), their spots, the room's moves and the movers: into C (vmReader's), c and s
+async function vqRead(O, from, to, K, prog) {
+  const C = O.C, v = $('vd-clip'), fps = C.fps, W = C.W, H = C.H, n = C.b.length, last = Math.floor((VD.dur - 0.02) * fps), a = Math.max(0, Math.ceil(from * fps)), b = Math.min(last, Math.floor(to * fps)), P = vmHelp(), B = new Map(), out = new Set();
+  C.c = C.c || new Array(n).fill(null); C.s = C.s || new Array(n).fill(null);
+  const put = (k, r) => { C.c[k] = r.c; if (r.s) C.s[k] = r.s; if (r.m3) C.m3[k] = r.m3; if (r.m5) C.m5[k] = r.m5 };
+  const step = k => { if (k < a || k > b || C.c[k] && (k === a || C.s[k])) return; const q = d => B.get(k + d), o = q(0), l = d => q(d) ? q(d).l : null, mv = !C.did[k], p = [o.px, o.l, l(-1), mv ? l(-3) : null, mv ? l(3) : null, mv ? l(-5) : null, mv ? l(5) : null, W, H, K], j = P.do(p, 1); if (!j) return put(k, vqFrame(...p)); const z = j.then(r => { out.delete(z); put(k, r) }); out.add(z) };
+  let i0 = Math.max(0, a - 5), i1 = Math.min(last, b + 5); for (let j = i0; j <= i1; j++) { if (!(await veSeek(v, j / fps + 0.3 / Math.max(fps, VD.fps || 30))) || !O.live()) { if (!O.live()) return false; continue }
+    const px = await vePic(v, vmG2, W, H); if (!O.live()) return false; const p = VD.rd ? px : px.slice(); B.set(j, {px: p, l: vmLum(p, W * H)}); for (const k of B.keys()) if (k < j - 10) B.delete(k); if (B.has(j - 5)) step(j - 5); while (out.size > 3 * P.w.length + 1) await Promise.race(out); if (prog && j % 4 === 0) prog((j - i0) / (i1 - i0 + 1)) }
+  for (let k = i1 - 4; k <= i1; k++) if (B.has(k)) step(k); await Promise.all(out); return O.live();
+}
+// every try's path by it (VD.trail, as vdTrailRun's: src 'q'), or only those in `only`, the rest left as they are. Returns how many got one, or -1 when
+// VD.tok moved on. A try whose tosses Ishi didn't time is looked at from 1.3 s before its landing on
+async function vqRun(tok, prog, only) {
+  const M = VD.mv, O = M.O, K = M.look, C = O.C, fps = C.fps, live = () => tok === VD.tok, r = K.r, L = []; if (!only) VD.trail = new Map(); O.live = live; let n = 0;
+  const arcs = M.F.filter(q => q.p > 0.5 && Math.abs(Math.log(q.r / r)) < 0.35 && Math.abs(q.g[0] - K.g[0]) < 0.12 && Math.abs(q.g[1] - K.g[1]) < 0.12), sec = t => (t - VD.B) / 1000;
+  for (const p of only || VD.plan) { const rp = M.rp.get(p.a), F = vmFlights(p.a, rp).filter(f => !f.soft && !f.rest), h = p.h != null ? p.h : p.t; if (rp && rp.held || ![1, 2, 4].includes(+p.a.k)) continue; let a = null, z = h + 0.4;
+    if (rp && rp.sum && rp.sum.land >= 0 && rp.pts && rp.pts.length >= 4 && p.h != null) { const al = vtAlign(rp, p.h); a = al.c0; z = Math.max(z, al.c1) } else for (const f of F) { const t = f.tail ? sec(f.b) - 1.05 * f.n : sec(f.a) - 0.45; a = a == null ? t : Math.min(a, t) } if (a == null) a = h - 1.3; if (h < 0.1 || a > h) continue; L.push({p, h, a: Math.max(0, a), z, e: z + 0.2}) }
+  L.forEach((q, i) => { const nx = L[i + 1]; q.e = Math.min(VD.dur - 0.03, nx ? Math.max(q.h + 0.3, Math.min(q.e, nx.a - 0.03)) : q.e); q.z = Math.min(q.z, q.e) });
+  let rd = null; if (!VD.rd && typeof vfPics === 'function') try { rd = VD.rd = await vfPics(true) } catch (e) {}
+  try { for (let i = 0; i < L.length; i++) { const q = L[i]; if (!live()) return -1; if (prog) prog(i, L.length); if (!await vqRead(O, q.a, q.e, K)) { if (!live()) return -1; continue }
+    const k0 = Math.max(0, Math.ceil(q.a * fps)), k1 = Math.min(C.b.length - 1, Math.floor(q.e * fps)), S = [], room = [[0, 0]], hits = [q.h, ...(q.p.steps || []).map(s => s.t)].map(t => t * fps), near = (x, y, R) => R.some(z => Math.hypot(z.x - x, z.y - y) < 0.7 * r);
+    for (let k = k0; k <= k1; k++) { const R = [], t = k / fps, z = vmAt(t, C.W, arcs); if (z) R.push({x: z.x, y: z.y, e: 1.6 * Math.max(0.1, Math.min(1, (z.p - 0.45) / 0.4)), f: 1});
+      const F0 = R.slice(); for (const b of C.c[k] || []) { const e = Math.max(-0.3, Math.min(1.2, 0.35 * Math.log(Math.max(0.002, b[3]) / Math.max(0.002, 1 - b[3])) + 0.35)); if (!near(b[0], b[1], F0)) R.push({x: b[0], y: b[1], e}); else R[0].e = Math.max(R[0].e, e) }
+      for (const m of [...(C.m3[k] || []), ...(C.m5[k] || [])]) if (Math.abs(m[4] - K.g[0]) < 0.14 && Math.abs(m[5] - K.g[1]) < 0.14 && Math.abs(m[6] - K.g[2]) < 0.5 && m[2] > 0.4 * r && m[2] < 1.5 * r && !near(m[0], m[1], R)) R.push({x: m[0], y: m[1], e: 0.25});
+      S.push(R); if (k > k0) { const s = C.s[k] || [0, 0], w = room[room.length - 1]; room.push([w[0] + s[0], w[1] + s[1]]) } }
+    const P = vqSure(vqFollow(S, room, r, k => hits.some(h => Math.abs(k0 + k - h) <= 1.5)), r); for (const p of P) p.k += k0;
+    // (the path stays in the picture until its landing, also where the tama was out of sight just before)
+    const D = vqDots(P, C, q.z, r); if (D.length >= 8) { const t1 = D[D.length - 1].t; VD.trail.set(q.p.a.id, {dots: D, t0: D[0].t, t1: Math.max(t1, Math.min(q.h, q.z)), r: r / C.W, long: t1 - D[0].t > 3.2}); n++ } } } finally { if (rd) rd.close() }
+  return live() ? n : -1;
+}
+// the dots along what's sure of it, up to the clip's second z: a dot for each of the clip's frames (60 a second at most, 30 for a small tama), the way smoothed a little where
+// it isn't a fall, and nothing over more than a tenth of a second unseen
+function vqDots(P, C, z, r) {
+  const A = P.filter(p => p.ok), D = [], f = Math.min(r < 0.028 * C.W ? 30 : 60, VD.fps || 30), n = A.length, X = A.map((p, i) => { const a = A[i - 1], b = A[i + 1]; return p.f || !a || !b || p.k - a.k > 1 || b.k - p.k > 1 ? [p.x, p.y] : [0.25 * a.x + 0.5 * p.x + 0.25 * b.x, 0.25 * a.y + 0.5 * p.y + 0.25 * b.y] });
+  for (let i = 0; i < n; i++) { const t0 = A[i].k / C.fps, t1 = i + 1 < n && A[i + 1].k - A[i].k <= 3 ? A[i + 1].k / C.fps : t0 + 1e-6;
+    for (let j = Math.ceil(t0 * f - 1e-4); j / f < t1 - 1e-4; j++) { const t = j / f, u = t1 - t0 > 1e-3 ? (t - t0) / (t1 - t0) : 0, x = (X[i][0] + (u ? (X[i + 1][0] - X[i][0]) * u : 0)) / C.W, y = (X[i][1] + (u ? (X[i + 1][1] - X[i][1]) * u : 0)) / C.H; if (t <= z + 1e-3 && x > 0 && x < 1 && y > 0 && y < 1) D.push({t, x, y, src: 'q', sure: 1}) } }
+  return D;
+}
+if (typeof module !== 'undefined') module.exports = {vqSpots, vqShift, vqFrame, vqWay, vqRoom, vqFollow, vqSure, vqDots};
 
 (async()=>{
  try{DATA=await vdData()}catch(e){DATA=null}
