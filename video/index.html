@@ -6,7 +6,7 @@
 <meta name="format-detection" content="telephone=no">
 <meta name="robots" content="noindex">
 <title>SmartDama video</title>
-<!-- The video page (page build 50, question 51). SmartDama's dashboard opens it with its tries in
+<!-- The video page (page build 51, question 51). SmartDama's dashboard opens it with its tries in
      the link (after the #, so they never leave the phone). It's on HTTPS so it can offer the phone's share
      sheet: Save Video, TikTok, Messages. The video is made here, on the phone, with video_core.js. -->
 <style>
@@ -112,7 +112,9 @@ async function vdData(){
   tr:r.length>12?(r[12]||0):0,reps:r.length>13?(r[13]||0):0}));   // page build 64: its trick and run (vdBest)
  // page build 65: the newest tries' replays, for VDH.replay: id -> [replay], newest first (a link without them: none)
  D.rp=new Map();
- if(D.rv===1&&Array.isArray(D.R))for(const e of D.R.slice(0,200)){const r=vdRpDec(e);if(!r)continue;const L=D.rp.get(r.id);if(L)L.push(r);else D.rp.set(r.id,[r])}
+ // video page 51: rx (page build 73), beside them in the same order: [held, ...], held 1 where the tama was in the hand and the ken flew
+ const X=Array.isArray(D.rx)?D.rx:[];
+ if(D.rv===1&&Array.isArray(D.R))D.R.slice(0,200).forEach((e,i)=>{const r=vdRpDec(e);if(!r)return;if(Array.isArray(X[i])&&X[i][0]===1)r.held=1;const L=D.rp.get(r.id);if(L)L.push(r);else D.rp.set(r.id,[r])});
  delete D.R;
  return D;
 }
@@ -141,6 +143,7 @@ let BACK=null;                                       // the clip the dashboard s
 const vdNewer=(B,dur,B0)=>!!(DATA&&[B,B0].some(b=>b!=null&&b+dur*1000>DATA.until+3000));
 const VDH={demo:false,ready:async()=>{},demoItems:()=>[],steps:null,
  off:()=>DATA&&DATA.off!=null?{d:DATA.off,fresh:!!DATA.fresh}:null,
+ until:()=>DATA&&DATA.until||null,                      // video page 51: when Ishi was last heard (its ms)
  items:()=>DATA?DATA.items:[],
  // page build 65: the try's replay from the link (vdRpDec), or null; t, the try's time as its item has it, tells apart
  // two tries with one id (without it, the newest). Read-only.
@@ -470,11 +473,15 @@ function vdRunPlace(atts,ons,B0,dur){
  const fit=B=>{let L=0;const off=[];
   for(const t of T){const x=t-B;if(x<30||x>D-30)continue;L++;let b=1e9;for(const s of S)if(Math.abs(x-s)<Math.abs(b))b=x-s;if(Math.abs(b)<=25)off.push(b)}
   const n=off.length;return{B,n,L,off,s:n-.5*(L-n)-.5*Math.max(0,S.length-n)}};
+ // (a clip trimmed at its start keeps the whole one's date, so its place can be well past 3 s, and an even run fits a landing or two off as well:
+ // so 3 s past both ends are looked at too, the best has to be inside, and none in the minute after may be better)
+ const W=[];for(const t of T)for(const s of S)if(t-s>=B0-6000&&t-s<=B0+63000)W.push(fit(t-s));
+ if(!W.length)return null;
+ const best=A=>A.reduce((x,y)=>y.s>x.s?y:x),top=best(W).s;
  for(const hi of[3000,60000]){
-  const R=[];for(const t of T)for(const s of S)if(t-s>=B0-3000&&t-s<=B0+hi)R.push(fit(t-s));
-  if(!R.length)continue;
-  const b=R.reduce((x,y)=>y.s>x.s?y:x);let s2=-9;for(const r of R)if(Math.abs(r.B-b.B)>100&&r.s>s2)s2=r.s;
-  if(b.n>=3&&b.s>=1.5&&b.s-s2>=2&&b.n>=.6*b.L-1e-9){const o=b.off.sort((x,y)=>x-y);return{B:b.B+o[o.length>>1],s:b.s,n:b.n,s2:Math.max(0,s2),run:true}}
+  const R=W.filter(r=>r.B<=B0+hi+3000);if(!R.length)continue;
+  const b=best(R);let s2=-9;for(const r of R)if(r.B>=B0-3000&&r.B<=B0+hi&&Math.abs(r.B-b.B)>100&&r.s>s2)s2=r.s;
+  if(b.B>=B0-3000&&b.B<=B0+hi&&b.s>=top&&b.n>=3&&b.s>=1.5&&b.s-s2>=2&&b.n>=.6*b.L-1e-9){const o=b.off.sort((x,y)=>x-y);return{B:b.B+o[o.length>>1],s:b.s,n:b.n,s2:Math.max(0,s2),run:true}}
  }
  return null;
 }
@@ -555,7 +562,7 @@ const vdWhen=ms=>new Date(ms).toLocaleTimeString([],{hour:'numeric',minute:'2-di
 const vdClock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 async function vdGot(f){
  if(!f||VD.busy)return;
- const tok=++VD.tok;VD.fast=VD.vf=VD.pre=null;
+ const tok=++VD.tok;VD.fast=VD.vf=VD.pre=VD.mv=null;
  vdFree();if(typeof VE_LIGHT!=='undefined'){VE_LIGHT=null;VE_WALL=0}VD.finder=null;VD.f=f;VD.plan=[];VD.enh=false;VD.trail=new Map();VD.fps=30;VD.slow=null;VD.fresh=false;vdSeatRestore();if($('vd-enh'))$('vd-enh').hidden=true;$('vd-out').hidden=true;$('vd-cv').hidden=false;$('vd-list').innerHTML='';$('vd-note').textContent='';
  vdShow('main');vdSay('Reading the clip…','');vdAct([]);
  const g=$('vd-cv').getContext('2d');$('vd-cv').width=VW;$('vd-cv').height=VH;g.fillStyle='#1a0d0a';g.fillRect(0,0,VW,VH);
@@ -580,7 +587,10 @@ async function vdGot(f){
  VD.atts=atts;
  // the clip's place, by its landing sounds (vdPlace)
  const Bg=VD.B0!=null?VD.B0:st?st.ms:null;
- const near=VD.B0!=null?(off&&off.fresh?3000:10000):null;let P=null;
+ // video page 51: the clocks were last compared when Ishi was last heard (VDH.until, Ishi's ms); they drift apart by under a tenth of a second an
+ // hour, so for a clip from the six hours round that the old measure is as good as one just made (a link opened away from Ishi: Dec 25)
+ const until=VDH.until?VDH.until():null,fresh=!!(off&&(off.fresh||until!=null&&VD.B0!=null&&Math.abs(VD.B0-until)<6*36e5));
+ const near=VD.B0!=null?(fresh?3000:10000):null;let P=null;
  if(VD.slow){                                         // slow motion: at the speed that puts 3 tries or more on sounds, near its own date, well clear of any other place there
   const raw=ons;let b=null;
   for(const k of[4,8,2]){VD.slow.k=k;const R=raw.map(o=>({t:vdTr(o.t),a:o.a})),q={al:Bg==null||!R.length?null:vdAlign(atts,R,Bg,vdTr(VD.len),near||10000),wide:null};
@@ -591,7 +601,8 @@ async function vdGot(f){
  VD.ons=ons;
  const al=P.al,by=al?'sound':'clock';
  VD.B=al?al.B:VD.B0;VD.by=by;VD.al=al;VD.wide=P.wide;
- VD.fresh=!!(st&&off&&(off.fresh||st.ms-(st.trim||0)<VD_RESET_MS));   // page build 65: the clock's guess can be trusted (vdPlaceSure)
+ VD.fresh=!!(st&&off&&(fresh||st.ms-(st.trim||0)<VD_RESET_MS));   // page build 65: the clock's guess can be trusted (vdPlaceSure)
+ if(typeof vmKept==='function'&&!VD.slow&&!VDH.demo)vmKept();          // video page 51: where its movement put it, before a trip to Ishi
  if(VD.B==null){vdSay('Ishi’s clock isn’t here yet','Open this page while Ishi is on, then try again.');vdAct([['Choose another clip',vdOpen]]);return}
  // a clip newer than the tries here: the page that hosts this may keep it and come back with the rest
  // (page build 60, audit M2: the clock's guess counts too, since a chance match among older tries can place a newer clip)
@@ -639,12 +650,13 @@ function vdReady(){
   const when=VD.f&&VD.B0!=null?vdWhen(VD.B0-(VDH.off()||{d:0}).d):'';
   if(why)vdSay(why[0],why[1]);
   else vdSay('No tries in this clip',when?'Filmed at '+when:'');
-  vdAct([['Choose another clip',vdOpen]]);return;
+  vdAct([['Choose another clip',vdOpen]]);if(!why&&vdMoveNow())vmRun(VD.tok);return;
  }
  vdSay(n+(n==1?' try':' tries')+' in this clip',ok+' landed');
  vdAct([['Add the cards',vdMake],...(vdUndoable()?[['Undo the video’s changes',vdUndo,1]]:[]),['Another clip',vdOpen,1]]);
  $('vd-note').textContent='';vdProg(null);
  vdEnhShow();
+ if(vdMoveNow()){vmRun(VD.tok);return}                  // video page 51: not settled yet; how the tama moves may settle it, and then this comes again
  if(typeof vfNext==='function'&&(!$('vd-enh')||$('vd-enh').hidden))vfNext();   // video page 48: nothing left to settle, so on with the video
 }
 // ---- page build 68: undo what the video changed in this clip's tries: Ishi puts back its own calls (stand build 65,
@@ -677,8 +689,14 @@ const vdEndOk=()=>typeof vdEnded==='function'&&typeof VE_READY!=='undefined'&&VE
 // a sound meets it (within 80 ms). Page build 57: a landing is a catch or a bounce-out whose knock is known (h), the sound
 // is at that knock, and a clip with no such landing is never sure.
 function vdHeardAt(t,tol){const o=VD.ons;let lo=0,hi=o.length;while(lo<hi){const m=(lo+hi)>>1;if(o[m].t<t-tol)lo=m+1;else hi=m}return lo<o.length&&o[lo].t<=t+tol}
+// Video page 51 (Dec 25: with talk in the background, a clip's landings are lost among other sounds): and by how the tama moves
+// (video_move.js). On short cuts of filmed play with a voice's worth of other sounds, two landings on sounds were a chance match
+// one time in five. So in a clip with more than one sound a second that's no landing, the movement has to say the same (al.ok).
+const vdMoves=()=>typeof vmCan==='function'&&vmCan(),vdMoveNow=()=>!VD.mv&&!VD.busy&&!vdEnhDone()&&!vdPlaceSure()&&vdMoves();
 function vdPlaceSure(){
- const al=VD.al,w=VD.wide;if(al&&al.run)return true;   // video page 50: by the landings inside a run, under its own rule (vdRunPlace)
+ const al=VD.al,w=VD.wide;if(al&&al.mv)return true;
+ if(al&&!al.ok&&(VD.ons.length-al.n)/Math.max(1,VD.dur)>1&&vdMoves())return false;
+ if(al&&al.run)return true;   // video page 50: by the landings inside a run, under its own rule (vdRunPlace)
  if(VD.by!=='sound'||!al||al.n<2||!(al.s2<.7*al.s))return false;
  // page build 58: and clearly the best place from a quarter hour before the clock's guess to half an hour after (vdPlace).
  // Page build 65 (SETUP "Dec 22, 8:55 PM", the clock first): only where the clock's guess can't be trusted. With a fresh
@@ -691,15 +709,17 @@ function vdPlaceSure(){
  return C.filter(p=>vdHeardAt(p.h,.08)).length*3>=C.length*2;
 }
 // and sure enough to overrule Ishi: a clip placed a little wrong shows both of the video's witnesses the same wrong moment. On two or
-// three landings 1 trim in 180 was over 60 ms off; on four, or three with nothing else near, none
+// three landings 1 trim in 180 was over 60 ms off; on four, or three with nothing else near, none. (Video page 51: a run placed on three
+// landings isn't: nearly all the wrong places that could be forced on one rested on three.)
 function vdPlaceStrong(){const al=VD.al;return!!al&&!VD.slow&&(   // (nor in slow motion, until that's been tried on more clips)
- al.n>=4||al.n>=3&&al.s2<.35*al.s)}
+ al.mv?!!al.strong:al.n>=4||!al.run&&al.n>=3&&al.s2<.35*al.s)}
 function vdEnhShow(){const b=$('vd-enh');if(!b)return;
  const could=!(VD.enh||vdEnhDone()||VDH.demo||!VDH.amend||!vdEndOk()||!vdEnhJudge().length);
  b.hidden=!could||!vdPlaceSure();
  // video page 43: and why not, where it isn't offered (it was missing with no word of why)
- if(could&&b.hidden)$('vd-note').textContent=!VD.snd?'Can’t follow the tama in this clip: it has no sound to line up with':
-  'Can’t follow the tama in this clip: too few of its landings can be heard'}
+ if(could&&b.hidden)$('vd-note').textContent=VD.mv&&VD.mv.on||vdMoveNow()?'Finding your tries by how the tama moves…':
+  VD.mv?'Can’t follow the tama in this clip: neither its sounds nor its movement say which moment it is':
+  !VD.snd?'Can’t follow the tama in this clip: it has no sound to line up with':'Can’t follow the tama in this clip: too few of its landings can be heard'}
 // three taps on the words under the picture: how the clip was read and placed, to send along when something looks off
 function vdInfo(){
  const f=VD.f||{size:0,name:''},v=$('vd-clip'),s=VD.snd,a=VD.al,w=VD.wide,r=x=>x==null?'-':(+x).toFixed(2),L=VD.plan.filter(p=>p.a.k==1||p.a.k==4),K=L.filter(p=>p.h!=null),c=VD.finder;
@@ -707,6 +727,7 @@ function vdInfo(){
   'sound '+(s?s.how+' '+r(s.s)+' s':'none')+', '+(VD.ons||[]).length+' knocks',
   'by '+VD.by+(a?' '+a.n+' '+r(a.s)+'/'+r(a.s2):'')+(w?' wide '+w.n+' '+r(w.s)+'/'+r(w.s2):'')+(VD.B0!=null?' '+Math.round(VD.B-VD.B0)+' ms from the date':'')+(VD.fresh?'':', old clock'),
   'landings '+L.length+', '+K.length+' with a knock, '+K.filter(p=>vdHeardAt(p.h,.08)).length+' heard',
+  ...(VD.mv?['movement: '+(VD.mv.kept?'as before the trip, ':'')+(VD.mv.r?VD.mv.r.n+' of '+VD.mv.r.m+' tosses, '+VD.mv.r.h+' heard, worth '+r(VD.mv.r.worth)+', ahead '+r(VD.mv.r.lead)+' ('+VD.mv.r.how+(VD.mv.r.sure?VD.mv.r.strong?', strong':', sure':'')+'), ':'')+(VD.mv.F||[]).filter(q=>q.p>.5).length+' falls, '+(VD.mv.n||0)+' frames in '+r(VD.mv.s)+' s'+(VD.mv.rd?' from the file':'')+(VD.mv.no?' ('+VD.mv.no+')':'')]:[]),
   ...(VD.fast?['video '+(VD.fast.ok?'from the file: '+VD.fast.n+' frames, '+VD.fast.fps+' a second, in '+VD.fast.s+' s, '+VD.fast.from+', looks '+[VD.fast.look,...VD.fast.same].join('/'):'by playing it: '+VD.fast.no)]:[]),
   ...(VD.sync?['finished sound '+(VD.sync.d!=null?Math.round(VD.sync.d*1000)+' ms ahead, '+(VD.sync.ok?'moved':VD.sync.no||'left'):VD.sync.no)]:[]),
   VD.took?'read in '+r(VD.took)+' s, '+VE_PIC.n+' frames, '+(VD.took_n||'')+', late '+VE_PIC.helped+'/'+VE_PIC.vain+(c&&c.F?', sees '+VD.sees+' '+(VD.contest||(c.F.usual===false?'learned':'usual')):''):'not read'].join(' · ');
@@ -731,7 +752,7 @@ async function vdEnhance(){
    const p=VD.plan[i];if(!(p.a.k==1||p.a.k==4))continue;
    n++;vdSay('Reading the video…',n+' of '+L.length);vdProg((n-1)/L.length);
    const[a,b]=vdEnhWindow(i);if(b-a<.15)continue;
-   if(p.h==null?p.a.k==1:!vdHeardAt(p.h,.08))continue;   // page build 56: a landing with no sound on it isn't read (57: at its knock)
+   if(p.h==null?p.a.k==1:!vdHeardAt(p.h,.08)&&!(typeof vdSeenAt==='function'&&vdSeenAt(p.h)))continue;   // page build 56: a landing with no sound on it isn't read (57: at its knock; video page 51: or no fall that ends there)
    let r=null;try{r=await vdEnded(v,a,b,p.a.k==1?'stay':'off')}catch(e){r=null}   // with Ishi's call (CodeGen's 4th argument)
    if(tok!==VD.tok)return;
    // page build 65: a catch's seat, where the frames put the tama on the ken (video_seat_call.js): a cup, a cup's edge, the spike
@@ -754,6 +775,7 @@ async function vdEnhance(){
   if(typeof vdTrailRun==='function'){
    let nt=0;try{nt=await vdTrailRun(tok,(i,n)=>{vdSay('Following the tama…',(i+1)+' of '+n);vdProg(i/n)})}catch(e){nt=0}
    if(tok!==VD.tok||nt<0)return;
+   if(typeof vmPaths==='function')try{const m=vmPaths();nt+=m;VD.paths=m}catch(e){}   // video page 51: and from what falls, where that gave none
    if(nt)vdTrailSave();
   }
   // page build 68: a change to Ishi's result needs two witnesses who can't mislead each other. In another light or another room the
@@ -785,7 +807,8 @@ async function vdEnhance(){
  if(VD.trail&&VD.trail.size)await vdStill(tok);
  if(tok!==VD.tok)return;
  const trailed=VD.trail&&VD.trail.size?' · the tama’s path on '+VD.trail.size:'';
- if(!ch.length){if(VD.sees===false)vdSay('The tama is hard to see in this clip','Ishi’s results stand. More light, or another angle, shows it better.');
+ if(!ch.length){if(VD.sees===false&&trailed)vdSay('Got the tama’s path','on '+VD.trail.size+(VD.trail.size==1?' try':' tries')+' · Ishi’s results stand');
+  else if(VD.sees===false)vdSay('The tama is hard to see in this clip','Ishi’s results stand. More light, or another angle, shows it better.');
   else vdSay(seen?'The video agrees with Ishi':'The video can’t check these tries',(seen?seen+(seen==1?' try':' tries')+' checked':'')+trailed);
   vdAct([['Add the cards',vdMake],['Another clip',vdOpen,1]]);if(typeof vfNext==='function')vfNext();return}
  vdSay('Saving to Ishi…',ch.length+(ch.length==1?' try':' tries')+' changed');
@@ -972,7 +995,7 @@ async function vdShare(file,name){
  catch(e){if(e&&e.name==='AbortError')return;vdSaveLink(name)}   // not allowed here after all: the download, then
 }
 async function vdMake(){
- if(VD.busy||!VD.f)return;
+ if(VD.busy||!VD.f)return;if(VD.mv&&VD.mv.on)VD.mv.stop=true;
  const type=vdType(),cv=$('vd-cv'),v=$('vd-clip');
  if(type===null||!cv.captureStream){vdSay('This phone can’t record video here','It needs Safari on an iPhone, or Chrome.');return}
  VD.busy=true;VD.stop=false;
@@ -1968,13 +1991,16 @@ function vbBox(I, x, y, h) {                                       // the mean c
 }
 // spots at radius r: plain inside (its four quarters like its middle), different outside in six of eight directions or more.
 // The boxes' corners are steps in the running sums, worked out once per radius.
-function vbSpots(I, r, X0, X1, Y0, Y1, nmax, gate) {
+// mv (video page 51): running sums of what moved, the same size as I: spots only where half of the disc's square did, and in coarser steps
+function vbSpots(I, r, X0, X1, Y0, Y1, nmax, gate, mv) {
   const W1 = I.W1, R = I.R, G = I.G, B = I.B, a = Math.max(1, Math.round(0.3 * r)), h = Math.max(1, Math.round(0.24 * r)), q = Math.round(0.38 * r), o = 1.42 * r, od = Math.round(0.7071 * o), oo = Math.round(o);
-  const st = Math.max(1, Math.round(r / 4)), m = oo + h + 1, na = (2 * a + 1) * (2 * a + 1), nh = (2 * h + 1) * (2 * h + 1), k = na / nh, lx = Math.max(X0, m), hx = Math.min(X1, I.W - m - 1), ly = Math.max(Y0, m), hy = Math.min(Y1, I.H - m - 1);
+  const st = Math.max(1, Math.round(r / (mv ? 3 : 4))), m = oo + h + 1, na = (2 * a + 1) * (2 * a + 1), nh = (2 * h + 1) * (2 * h + 1), k = na / nh, lx = Math.max(X0, m), hx = Math.min(X1, I.W - m - 1), ly = Math.max(Y0, m), hy = Math.min(Y1, I.H - m - 1);
   const A = (dx, dy, s) => [(dy + s + 1) * W1 + dx + s + 1, (dy - s) * W1 + dx + s + 1, (dy + s + 1) * W1 + dx - s, (dy - s) * W1 + dx - s];
   const C = Int32Array.from(A(0, 0, a)), Q = Int32Array.from([[-q, -q], [q, -q], [-q, q], [q, q]].flatMap(([x, y]) => A(x, y, a))), O = Int32Array.from([[oo, 0], [-oo, 0], [0, oo], [0, -oo], [od, od], [-od, od], [od, -od], [-od, -od]].flatMap(([x, y]) => A(x, y, h)));
   const got = [], a0g = gate ? Math.exp(gate.a - gate.d) : 0, a1g = gate ? Math.exp(gate.a + gate.d) : 0, b0g = gate ? Math.exp(gate.b - gate.d) : 0, b1g = gate ? Math.exp(gate.b + gate.d) : 0;
+  const mh = Math.max(1, Math.round(0.8 * r)), MV = mv ? Int32Array.from(A(0, 0, mh)) : null, mn = (2 * mh + 1) * (2 * mh + 1) / 2;
   for (let y = ly; y <= hy; y += st) for (let x = lx, p = y * W1 + lx; x <= hx; x += st, p += st) {
+    if (mv && mv[p + MV[0]] - mv[p + MV[1]] - mv[p + MV[2]] + mv[p + MV[3]] < mn) continue;
     const a0 = p + C[0], a1 = p + C[1], a2 = p + C[2], a3 = p + C[3], r0 = R[a0] - R[a1] - R[a2] + R[a3], g0 = G[a0] - G[a1] - G[a2] + G[a3], b0 = B[a0] - B[a1] - B[a2] + B[a3], v = r0 > g0 ? (r0 > b0 ? r0 : b0) : (g0 > b0 ? g0 : b0);
     if (v < 38 * na || v > 246 * na) continue;
     if (gate && (v < gate.lo * na || v > gate.hi * na || r0 < a0g * g0 || r0 > a1g * g0 || b0 < b0g * g0 || b0 > b1g * g0)) continue;
@@ -2045,7 +2071,7 @@ function vbRare(px, W, H) {
 function vbBalls(px, W, H, opt) {
   const o = Object.assign({lo: 0.02, hi: 0.075, step: 1.2, side: 0.04, end: 0.02, per: 55, T: 0.07, look: 170, qn: 7}, opt || {}), w = W >> 1, h = H >> 1, I2 = vbSums(vbHalf(px, W, H), w, h), I = vbSums(px, W, H), s = Math.min(W, H), Q = [], all = [];
   const X0 = Math.ceil(o.side * w), X1 = Math.floor((1 - o.side) * w), Y0 = Math.ceil(o.end * h), Y1 = Math.floor((1 - o.end) * h);
-  for (let r = o.lo * s; r <= o.hi * s * 1.001; r *= o.step) for (const p of vbSpots(I2, r / 2, X0, X1, Y0, Y1, o.per)) { const b = vbRays(I, 2 * p.x + 0.5, 2 * p.y + 0.5, r, o.T, true); if (b && b.n >= o.qn) { b.q = b.n / 24 + p.sc; Q.push(b) } }
+  for (let r = o.lo * s; r <= o.hi * s * 1.001; r *= o.step) for (const p of vbSpots(I2, r / 2, X0, X1, Y0, Y1, o.per, null, o.mv)) { const b = vbRays(I, 2 * p.x + 0.5, 2 * p.y + 0.5, r, o.T, true); if (b && b.n >= o.qn) { b.q = b.n / 24 + p.sc; Q.push(b) } }
   Q.sort((p, q) => q.q - p.q); const K = []; for (const b of Q) if (K.every(q => Math.hypot(q.x - b.x, q.y - b.y) > 0.3 * Math.min(q.r, b.r) || Math.abs(Math.log(q.r / b.r)) > 0.25)) { K.push(b); if (K.length >= o.look) break }
   for (const p of K) { const b = vbRays(I, p.x, p.y, p.r, o.T); if (!b || b.r < 0.8 * o.lo * s || b.r > 1.3 * o.hi * s || b.n < 11) continue; b.s = b.n / NR * Math.min(1, 0.5 + 2 * b.c) * Math.max(0.2, 1 - 1.6 * b.u) * Math.max(0.2, 1 - 5 * b.uc); all.push(b) }
   all.sort((p, q) => q.s - p.s); const out = []; for (const b of all) if (out.every(q => Math.hypot(q.x - b.x, q.y - b.y) > 0.6 * Math.min(q.r, b.r))) { out.push(b); if (out.length >= (o.n || 14)) break }
@@ -3088,7 +3114,7 @@ async function vdTrailRun(tok, prog) {
     if (p.h == null) continue;
     let r = null;
     try { r = await VDH.replay(p.a.id, p.a.t) } catch (e) { r = null }   // (the page's replay; its points are shared: read only)
-    if (r && r.sum && r.sum.land >= 0 && Array.isArray(r.pts) && r.pts.length >= 4) {
+    if (r && !r.held && r.sum && r.sum.land >= 0 && Array.isArray(r.pts) && r.pts.length >= 4) {   // (held: the tama stayed in the hand, and it's the ken that flew)
       try { r = vtWhole(r, vtLands(p, p.h - r.sum.land / 1000)) } catch (e) {}   // video page 43: with the landings before its last
       L.push({p, r, al: vtAlign(r, p.h)});
     }
@@ -3225,6 +3251,8 @@ function vdTrailDraw(g, tc) {
   for (const d of T.dots) {
     if (d.t > tc + 1e-3) break;
     if (!d.sure) continue;
+    // (video page 51: dots from what falls, of a run of tosses in one place: each toss's go as the next ones come, or six lie over each other)
+    if (d.src === 'f') { const old = tc - d.t; if (old > 1.7) continue; g.globalAlpha = fade * Math.min(1, (1.7 - old) / 0.5) }
     const x = m[0] + d.x * m[2], y = m[1] + d.y * m[3];
     g.beginPath(); g.arc(x, y, 7, 0, 7);
     g.fillStyle = '#FF3B2F'; g.fill(); g.lineWidth = 2.5; g.strokeStyle = 'rgba(255,255,255,.95)'; g.stroke();
@@ -3654,8 +3682,8 @@ function vfGet(k,o){
 // Off: it's three times as fast, and with colours converted alike it gives the very same calls, ticks and seats; but a browser can round a decoded
 // frame's colours by 1 in 255 against the player's, and the finder's ticks and dots move a little with even that.
 const VF_PICS=false;
-async function vfPics(){
- if(!VF_PICS)throw vfNo('not used');if(!VF_ON())throw vfNo('this browser can’t');
+async function vfPics(any){                          // any: for the movement alone (video page 51), where a frame's exact moment doesn't matter as much
+ if(!VF_PICS&&!any)throw vfNo('not used');if(!VF_ON())throw vfNo('this browser can’t');
  const f=VD.f,p=$('vd-clip');if(!VD.vf||VD.vf.f!==f)VD.vf={f,k:await vfRead(f)};
  const{v}=VD.vf.k,S=v.S,TS=v.ts,us=t=>Math.round(t*1e6/TS),z=Math.round(-v.at*TS),dc={codec:v.codec,description:v.desc,codedWidth:v.w,codedHeight:v.h};
  let ok=false;try{ok=(await VideoDecoder.isConfigSupported(dc)).supported}catch(e){}if(!ok)throw vfNo('it can’t read '+v.codec.slice(0,4)+' here');
@@ -3697,6 +3725,314 @@ async function vfPics(){
   if(R.d>3)throw vfNo('its pictures differ from the player’s ('+R.d.toFixed(1)+')')}catch(e){R.close();throw e}
  return R;
 }
+
+// video_move.js -- where a clip belongs among Ishi's tries, by how the tama moves in it (CodeGen, Dec 25; video page 51)
+//
+// Until now a clip was placed by its landing sounds and its date. People talking make sounds of their own, and a short clip may hold one
+// landing or none that can be heard. But Ishi knows when the tama was in the air, and the clip shows something falling just then. So:
+//  1. In every frame, what might be a tama, whatever its colour (vmSpots): round things that moved (video_find.js's vbBalls), and things that
+//     are in a place now but weren't 0.1 or 0.17 s ago, nor will be (vmMovers: a fast tama is a blur, and no round thing).
+//  2. What falls (vmFalls): spots of one colour and size whose path bends down as gravity bends it for a tama of that size in the picture,
+//     from 0.13 s to a whole toss, also over the top of the picture and back. A hand, a sleeve or a tama held in the hand doesn't do that.
+//  3. The tama's look: the colour and size that most of what falls shares; and once more through the frames for it (vmAgain).
+//  4. The place (vmPlace): the shift in time that puts Ishi's tosses on those falls, its landings on the clip's sounds and the clip's date
+//     where it should be, all three counted together. Sure only where it's well ahead of every other shift.
+// No colour is assumed, no shape but a disc, and nothing is said of who or what else is in the picture.
+'use strict';
+const VM_THR = 13;                                                // a pixel moved: its light changed by more than this
+const VM_RADII = [4, 5, 6.3, 8, 10, 12.6, 16, 20, 25];            // vmMovers' sizes, px at 360 across
+const VM_G = 9810 / 31;                                           // gravity in tama radii a second, each second (the tama's is 31 mm)
+const VM_EDGE = 0.87;                                             // a tama's own radius, of the one its edge is seen at (as find()'s)
+const VM_FPS = 30;                                                // frames read a second, at most
+const vmMed = A => { const b = [...A].sort((x, y) => x - y); return b[b.length >> 1] };
+const vmLum = (px, n) => { const o = new Uint8Array(n); for (let i = 0, j = 0; i < n; i++, j += 4) o[i] = (px[j] * 77 + px[j + 1] * 150 + px[j + 2] * 29) >> 8; return o };
+
+// ---------------------------------------------------------------- 1. the spots of a frame
+// what moved between three frames, a before, b now, c after: running sums on the half-size picture, for vbSpots
+function vmMoved(a, b, c, W, H) {
+  const w = W >> 1, h = H >> 1, W1 = w + 1, o = new Int32Array(W1 * (h + 1));
+  for (let y = 0; y < h; y++) { let row = 0; for (let x = 0; x < w; x++) { const i = 2 * y * W + 2 * x, p = b[i] - a[i], q = b[i] - c[i]; if (p > VM_THR || p < -VM_THR || q > VM_THR || q < -VM_THR) row++; o[(y + 1) * W1 + x + 1] = o[y * W1 + x + 1] + row } }
+  return o;
+}
+// what's only there now: pixels brighter, or darker, than both before and after, in discs. px: now's colours. The best ten:
+// [x, y, r, s, its colour (vbLg) x 3]
+let vmM = null, vmI = null;
+function vmMovers(a, b, c, px, W, H) {
+  const W1 = W + 1; if (!vmM || vmM.length !== W * H) { vmM = new Uint8Array(W * H); vmI = new Int32Array(W1 * (H + 1)) } const M = vmM, I = vmI;
+  for (let y = 0, i = 0; y < H; y++) { let row = 0, k = (y + 1) * W1 + 1, kp = y * W1 + 1; for (let x = 0; x < W; x++, i++, k++, kp++) { const p = b[i] - a[i], q = b[i] - c[i], m = (p > VM_THR && q > VM_THR) || (p < -VM_THR && q < -VM_THR) ? 1 : 0; M[i] = m; row += m; I[k] = I[kp] + row } }
+  let bn = 0; const box = (x, y, h) => { let x0 = x - h, y0 = y - h, x1 = x + h + 1, y1 = y + h + 1; if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x1 > W) x1 = W; if (y1 > H) y1 = H; bn = (x1 - x0) * (y1 - y0); return I[y1 * W1 + x1] - I[y0 * W1 + x1] - I[y1 * W1 + x0] + I[y0 * W1 + x0] };
+  const got = [];
+  for (const r of VM_RADII) { const a1 = Math.max(1, Math.round(0.72 * r)), b1 = Math.round(1.3 * r), b2 = Math.max(b1 + 1, Math.round(1.9 * r)), st = Math.max(2, Math.round(r / 3));
+    for (let y = Math.ceil(r); y < H - r; y += st) for (let x = Math.ceil(r); x < W - r; x += st) { const D = box(x, y, a1) / bn; if (D < 0.6) continue; const g2 = box(x, y, b2), n2 = bn, g1 = box(x, y, b1), n1 = bn, s = D - 1.2 * (g2 - g1) / Math.max(1, n2 - n1); if (s >= 0.42) got.push([x, y, r, s]) } }
+  got.sort((p, q) => q[3] - p[3]); const out = [];
+  for (const g of got) { if (out.some(o => Math.hypot(o[0] - g[0], o[1] - g[1]) < 0.9 * Math.max(o[2], g[2]))) continue; out.push(g); if (out.length >= 10) break }
+  return out.map(g => { let sx = 0, sy = 0, n = 0, cr = 0, cg = 0, cb = 0; const R = 1.15 * g[2];
+    for (let y = Math.max(0, Math.floor(g[1] - R)); y <= Math.min(H - 1, g[1] + R); y++) for (let x = Math.max(0, Math.floor(g[0] - R)); x <= Math.min(W - 1, g[0] + R); x++) if (M[y * W + x] && (x - g[0]) ** 2 + (y - g[1]) ** 2 <= R * R) { sx += x; sy += y; n++; const j = (y * W + x) * 4; cr += px[j]; cg += px[j + 1]; cb += px[j + 2] }
+    return [sx / n, sy / n, Math.sqrt(n / Math.PI), g[3], ...vbLg([cr / n, cg / n, cb / n])] });
+}
+// a reader of frames in order, give(k, px) for frame k (px its own copy): C = {W, H, fps, b: round things, m3, m5: movers against 3 and 5
+// frames either side}, each frame's a list of [x, y, r, s, colour x 3]. Frames that weren't read stay empty.
+function vmReader(W, H, fps, n) {
+  const C = {W, H, fps, b: Array.from({length: n}, () => []), m3: Array.from({length: n}, () => []), m5: Array.from({length: n}, () => [])}, B = new Map();
+  const step = k => { const q = d => B.get(k + d), o = q(0); if (!o) return;
+    if (q(-3) && q(3)) { C.b[k] = vbBalls(o.px, W, H, {n: 10, per: 36, look: 100, mv: vmMoved(q(-3).l, o.l, q(3).l, W, H)}).map(z => [z.x, z.y, z.r, vbLike(z), ...vbLg(z.col)]); C.m3[k] = vmMovers(q(-3).l, o.l, q(3).l, o.px, W, H) }
+    if (q(-5) && q(5)) C.m5[k] = vmMovers(q(-5).l, o.l, q(5).l, o.px, W, H) };
+  C.give = (k, px) => { B.set(k, {px, l: vmLum(px, W * H)}); for (const j of B.keys()) if (j < k - 10) B.delete(j); step(k - 5) };
+  C.done = () => { const K = [...B.keys()], z = Math.max(...K); for (let k = z - 4; k <= z; k++) step(k); B.clear() };
+  return C;
+}
+// the spots of every frame, those that hold still left out
+function vmSpots(C) {
+  const S = [], still = (k, q) => [-3, 3].every(d => (C.b[k + d] || []).some(p => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.25 * q[2] && Math.abs(p[2] - q[2]) < 0.3 * q[2]));
+  for (let k = 0; k < C.b.length; k++) { const L = [], put = (q, b) => L.push({x: q[0], y: q[1], r: q[2], g: [q[4], q[5], q[6]], b, k, t: k / C.fps, w: b ? 1 : 0.35});
+    for (const q of C.b[k]) if (!still(k, q)) put(q, true); for (const q of C.m3[k]) put(q, false); for (const q of C.m5[k]) put(q, false); S.push(L) }
+  return S;
+}
+
+// ---------------------------------------------------------------- 2. what falls
+// a + b u + c u²/2 through the points, by weight: [a, b, c], or null
+function vmQuad(P, u0, f) {
+  const A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], b = [0, 0, 0];
+  for (const p of P) { const u = p.t - u0, q = [1, u, u * u / 2]; for (let i = 0; i < 3; i++) { b[i] += p.w * q[i] * p[f]; for (let j = 0; j < 3; j++) A[i][j] += p.w * q[i] * q[j] } }
+  return vtSolve(A, b);
+}
+// falls of any colour and size: three spots of one look a few frames apart whose path bends as gravity bends it at their size, then every
+// frame before and after for as long as spots go on along it. [{t0, t1, n, nb (round ones), r, g (its colour), k (its bend, of gravity's),
+// rms, sag (how far it bends, in radii), apex, Y2 (its bend, px/s²), v (what it's worth), P (its spots)}]
+function vmFalls(C, S) {
+  const N = S.length, fps = C.fps, W = C.W, H = C.H, CA = 0.13, CV = 0.5, out = [], all = [];
+  const like = (g, h, m) => Math.abs(g[0] - h[0]) <= CA * m && Math.abs(g[1] - h[1]) <= CA * m && Math.abs(g[2] - h[2]) <= CV * m;
+  for (let k = 2; k < N - 2; k++) { const seeds = [];
+    for (const d of [2, 3, 4, 5]) { if (k < d || k + d >= N) continue; const dt = d / fps;
+      for (const b of S[k]) { const vm = 6500 / 31 * b.r * 1.6 * dt;
+        for (const a of S[k - d]) { if (!like(a.g, b.g, 1) || Math.abs(a.y - b.y) > vm || Math.abs(a.x - b.x) > vm) continue;
+          for (const c of S[k + d]) { if (!like(c.g, b.g, 1)) continue; const rg = (a.y - 2 * b.y + c.y) / (VM_G * dt * dt); if (rg < 3) continue;
+            const R = [a, b, c].filter(q => q.b).map(q => q.r); let q, e;
+            if (R.length) { q = rg / vmMed(R); if (q < 0.62 || q > 1.55) continue; e = Math.abs(Math.log(q)) } else { q = rg / Math.max(a.r, b.r, c.r); if (q < 0.7 || q > 2.1) continue; e = Math.abs(Math.log(q / 1.2)) }
+            const h = Math.abs(a.x - 2 * b.x + c.x), want = VM_G * rg * dt * dt; if (h > 0.25 * want + 2) continue;
+            seeds.push({a, b, c, q: R.length * 0.5 - e - h / want + 0.1 * d}) } } } }
+    seeds.sort((p, q) => q.q - p.q); for (const s of seeds.slice(0, 14)) all.push(s) }
+  all.sort((p, q) => q.q - p.q); const used = new Set();
+  for (const s of all) { if ((used.has(s.a) ? 1 : 0) + (used.has(s.b) ? 1 : 0) + (used.has(s.c) ? 1 : 0) >= 2) continue;
+    const P = [s.a, s.b, s.c], u0 = s.b.t, has = new Set(P.map(q => q.k)); let X, Y, r, g;
+    const fit = () => { const x = vmQuad(P, u0, 'x'), y = vmQuad(P, u0, 'y'); if (!x || !y) return false; X = x; Y = y; const R = P.filter(q => q.b).map(q => q.r); if (R.length) r = vmMed(R); g = [0, 1, 2].map(i => vmMed(P.map(q => q.g[i]))); return true };
+    r = Math.max(s.a.r, s.b.r, s.c.r); if (!fit()) continue;
+    const at = u => [X[0] + X[1] * u + X[2] * u * u / 2, Y[0] + Y[1] * u + Y[2] * u * u / 2], off = k => { const [x, y] = at(k / fps - u0); return x < 0.25 * r || x > W - 0.25 * r || y < 0.25 * r || y > H - 0.25 * r };
+    const pick = (k, m) => { const [x, y] = at(k / fps - u0), tol = Math.max(2, 0.3 * r) + m * 0.12 * r; let bq = null, bd = 1;
+      for (const q of S[k]) { const d = Math.hypot(q.x - x, q.y - y) / (q.b ? tol : tol * 1.35); if (d >= bd || !like(q.g, g, 1.15)) continue; const z = q.r / r; if (q.b ? z < 0.7 || z > 1.45 : z < 0.35 || z > 1.6) continue; bd = d; bq = q } return bq };
+    const add = q => { P.push(q); has.add(q.k) };
+    for (let k = s.a.k + 1; k < s.c.k; k++) if (!has.has(k)) { const q = pick(k, 0); if (q) add(q) }
+    if (!fit()) continue;
+    // on from both ends in turn: up to two frames without it, or 0.6 s where it's out of the picture
+    const E = [{k: s.c.k, d: 1, m: 0, o: 0}, {k: s.a.k, d: -1, m: 0, o: 0}];
+    while (!E[0].z || !E[1].z) for (const e of E) { if (e.z) continue; const k = e.k + e.d * (e.m + e.o + 1), q = k >= 0 && k < N ? pick(k, e.m + Math.min(3, e.o / 3)) : null;
+      if (q) { add(q); e.k = k; e.m = e.o = 0; fit() } else if (k < 0 || k >= N) e.z = true; else if (off(k)) { if (++e.o > 0.6 * fps) e.z = true } else if (++e.m > 2) e.z = true }
+    P.sort((p, q) => p.k - q.k);
+    for (let i = 0; i < 2; i++) { const e = P.map(q => { const p = at(q.t - u0); return Math.hypot(q.x - p[0], q.y - p[1]) }), m = Math.max(...e); if (m > Math.max(2, 0.35 * r) && P.length > 5) { P.splice(e.indexOf(m), 1); fit() } else break }
+    const n = P.length, t0 = P[0].t, t1 = P[n - 1].t; if (n < 5 || t1 - t0 < 0.13) continue;
+    const nb = P.filter(q => q.b).length, k = Y[2] / (VM_G * r); if (Math.abs(X[2] / Y[2]) > 0.35 || (nb >= 2 ? k < 0.7 || k > 1.4 : k < 0.6 || k > 2.2)) continue;
+    const rms = Math.sqrt(P.reduce((v, q) => { const p = at(q.t - u0); return v + (q.x - p[0]) ** 2 + (q.y - p[1]) ** 2 }, 0) / n) / r; if (rms > 0.28) continue;
+    let vis = 0; for (let j = P[0].k; j <= P[n - 1].k; j++) if (has.has(j) || !off(j)) vis++; if (n / vis < 0.5) continue;
+    for (const q of P) used.add(q);
+    out.push({t0, t1, n, nb, r, g, k, rms, sag: Y[2] * (t1 - t0) ** 2 / 8 / r, apex: u0 - Y[1] / Y[2], Y2: Y[2], v: n * (1 - 1.5 * rms) * Math.min(1, 0.5 + nb / 6), P}) }
+  out.sort((p, q) => q.v - p.v); const keep = [];
+  for (const a of out) if (!keep.some(b => Math.min(a.t1, b.t1) - Math.max(a.t0, b.t0) > 0.5 * (a.t1 - a.t0) && a.P.filter(p => b.P.some(q => q.k === p.k && Math.hypot(q.x - p.x, q.y - p.y) < 0.6 * b.r)).length >= 2)) keep.push(a);
+  return keep.sort((p, q) => p.t0 - q.t0);
+}
+
+// ---------------------------------------------------------------- 3. the tama's look, and once more for it
+const vmSize = a => a.nb >= 2 ? a.r : a.Y2 / VM_G / VM_EDGE, vmBend = a => a.nb >= 2 ? Math.exp(-((Math.log(a.k / VM_EDGE) / 0.2) ** 2) / 2) : 0.8;
+// the colour and size that most of what falls shares: {s: how much speaks for it, r, g}; each fall's `like`, 0 to 1, how near it is to that
+function vmLook(A) {
+  const base = a => Math.max(0, a.v - 4.5) ** 1.5 * vmBend(a), ag = (a, b) => { const z = Math.abs(Math.log(vmSize(a) / vmSize(b))) / 0.32, c = Math.max(Math.abs(a.g[0] - b.g[0]), Math.abs(a.g[1] - b.g[1])) / 0.11, v = Math.abs(a.g[2] - b.g[2]) / 0.5; return z >= 1 || c >= 1 || v >= 1 ? 0 : (1 - 0.5 * z * z) * (1 - 0.5 * c * c) * (1 - 0.5 * v * v) };
+  let m = null; for (const a of A) { let s = 0; for (const b of A) s += ag(a, b) * base(b); if (!m || s > m.s) m = {s, a} }
+  for (const b of A) b.like = m ? ag(m.a, b) : 0;
+  return m && {s: m.s, r: vmSize(m.a), g: m.a.g};
+}
+// the falls again, now that it's known what falls, L: {r, g, G: gravity, px/s²}: any two spots of its look give a parabola under that
+// gravity; the ones that a spot follows in most frames. So a toss that leaves the picture at the top is one fall, and a blurred one counts.
+function vmAgain(C, S, L) {
+  const fps = C.fps, W = C.W, H = C.H, N = S.length, G = L.G, r = L.r, CA = 0.12, CV = 0.45, F = [], tol = Math.max(2.2, 0.32 * r), tol2 = tol * tol * 1.7, done = new Set(), out = [], VX = 0.6 * 7000 / 31 * r, VY = 7000 / 31 * r;
+  for (const Sk of S) { const A = [];
+    for (const q of Sk) { const z = q.r / r; if (q.b ? z < 0.68 || z > 1.4 : z < 0.4 || z > 1.55) continue; const c = Math.max(Math.abs(q.g[0] - L.g[0]), Math.abs(q.g[1] - L.g[1])) / CA, v = Math.abs(q.g[2] - L.g[2]) / CV; if (c > 1 || v > 1) continue;
+      const s = (q.b ? 1 : 0.9) * (1 - 0.35 * c * c - 0.25 * v * v), w = q.b ? 1 : 0.5, p = A.find(p => Math.hypot(p.x - q.x, p.y - q.y) < 0.35 * r);
+      if (!p) A.push({x: q.x, y: q.y, s, b: q.b, w, k: q.k, t: q.t}); else if (q.b && p.b) { if (s > p.s) { p.x = q.x; p.y = q.y; p.s = s } } else { p.x = (p.x * p.w + q.x * w) / (p.w + w); p.y = (p.y * p.w + q.y * w) / (p.w + w); p.w += w; p.s = Math.max(p.s, s) } }
+    F.push(A) }
+  const grow = (a, b) => { const du = b.t - a.t, vy = (b.y - a.y) / du - G * du / 2, vx = (b.x - a.x) / du; if (Math.abs(vx) > VX || Math.abs(vy) > VY || Math.abs(vy + G * du) > VY) return null;
+    let x0 = a.x, y0 = a.y, ux = vx, uy = vy, t0 = a.t, Q = null, vis = 0; const at = k => { const u = k / fps - t0; return [x0 + ux * u, y0 + uy * u + G * u * u / 2] }, gone = (x, y) => x < 0.3 * r || x > W - 0.3 * r || y < 0.3 * r || y > H - 0.3 * r;
+    // a quick look first: a spot along it in half the frames between the two, or more
+    { let m = 0; const max = Math.floor(0.5 * (b.k - a.k - 1)); for (let k = a.k + 1; k < b.k; k++) { const [x, y] = at(k); if (gone(x, y)) continue; let ok = false; for (const q of F[k]) if ((q.x - x) ** 2 + (q.y - y) ** 2 < tol2) { ok = true; break } if (!ok && ++m > max) return null } }
+    for (let it = 0; it < 3; it++) { const hit = k => { const [x, y] = at(k); let bq = null, bd = 1; for (const q of F[k]) { const d = Math.hypot(q.x - x, q.y - y) / tol; if (d < bd) { bd = d; bq = q } } return bq }; Q = []; vis = 0;
+      for (let k = a.k; k <= b.k; k++) { const h = hit(k); if (h) { Q.push(h); vis++ } else if (!gone(...at(k))) vis++ } if (Q.length < 2) return null;
+      for (const s of [1, -1]) for (let m = 0, l = 0, k = s > 0 ? b.k + 1 : a.k - 1; k >= 0 && k < N; k += s) { const h = hit(k); if (h) { Q.push(h); vis += m + 1; m = l = 0 } else if (gone(...at(k))) { if (++l > 20) break } else if (++m > 2) break }
+      Q.sort((p, q) => p.k - q.k); let w = 0, wt = 0, wtt = 0, wx = 0, wtx = 0, wy = 0, wty = 0; const tm = Q[0].t;
+      for (const q of Q) { const u = q.t - tm, y = q.y - G * u * u / 2; w += q.w; wt += q.w * u; wtt += q.w * u * u; wx += q.w * q.x; wtx += q.w * u * q.x; wy += q.w * y; wty += q.w * u * y }
+      const D = w * wtt - wt * wt; if (D < 1e-9) return null; t0 = tm; ux = (w * wtx - wt * wx) / D; x0 = (wx - ux * wt) / w; uy = (w * wty - wt * wy) / D; y0 = (wy - uy * wt) / w }
+    const n = Q.length, T0 = Q[0].t, T1 = Q[n - 1].t; if (n < 5 || T1 - T0 < 0.13 || n / vis < 0.5) return null;
+    let e2 = 0, sc = 0; for (const q of Q) { const [x, y] = at(q.k), d = Math.hypot(q.x - x, q.y - y); e2 += d * d; sc += q.s * (1 - 0.6 * (d / tol) ** 2) }
+    const sag = G * (T1 - T0) ** 2 / 8 / r; return {t0: T0, t1: T1, n, vis, rms: Math.sqrt(e2 / n) / r, sag, apex: t0 - uy / G, r, g: L.g, v: sc * Math.min(1, sag / 1.2) - 0.5 * (vis - n), P: Q} };
+  for (let k = 0; k < N; k++) for (const a of F[k]) { if (done.has(a)) continue; let m = null; for (let j = k + 3; j < Math.min(N, k + 19); j++) for (const b of F[j]) { const q = grow(a, b); if (q && (!m || q.v > m.v)) m = q } if (m && m.v > 2.2) { out.push(m); if (m.v > 5) for (const q of m.P) done.add(q) } }
+  out.sort((p, q) => q.v - p.v); const keep = [];
+  for (const a of out) if (!keep.some(b => a.P.filter(p => b.P.includes(p)).length >= 2 || Math.min(a.t1, b.t1) - Math.max(a.t0, b.t0) > 0.4 * (a.t1 - a.t0))) keep.push(a);
+  return keep.sort((p, q) => p.t0 - q.t0);
+}
+// how likely each is the tama in the air: fitted on 5,300 falls of 41 filmed clips, against Ishi's tosses
+const vmS = x => 1 / (1 + Math.exp(-x));
+const vmP1 = q => q.like > 0 ? vmS(-4.056 + 0.601 * q.v + 1.029 * Math.log(q.sag) + 0.044 * Math.abs(Math.log(q.k / VM_EDGE)) - 1.021 * (q.nb >= 2 ? 1 : 0) + 0.629 * q.like) : 0;
+const vmP2 = q => vmS(-0.72 + 0.281 * q.v + 1.868 * Math.log(q.sag) - 0.082 * (q.vis - q.n) - 6.83 * q.rms - 0.064 * q.n);
+// all of it: {F: [{t0, t1, apex, p}], look: {r, g, G}} (F's best where two overlap)
+function vmFind(C) {
+  const S = vmSpots(C), A = vmFalls(C, S), worth = F => F.reduce((s, f) => s + Math.max(0, f.v - 4), 0); let left = A.map(a => ({...a})), best = null;
+  for (let i = 0; i < 3 && left.length; i++) { const K = vmLook(left); if (!K || !(K.s > 0)) break; const mine = left.filter(a => a.like > 0);
+    const mid = (Z, d) => { Z.sort((p, q) => p[0] - q[0]); const tot = Z.reduce((s, q) => s + q[1], 0); let c = 0; for (const q of Z) { c += q[1]; if (c >= tot / 2) return q[0] } return d };
+    const Gr = VM_G * K.r * VM_EDGE, L = {r: K.r, g: [0, 1, 2].map(j => vmMed(mine.filter(a => a.like > 0.5).map(a => a.g[j]))), G: Math.min(1.2 * Gr, Math.max(0.82 * Gr, mid(mine.map(a => [a.Y2, Math.max(0.01, a.v - 4) * a.like]), Gr)))};
+    let F = vmAgain(C, S, L), v = worth(F);
+    // gravity as the clip's own long falls show it, if that's another
+    const Z = F.filter(f => f.v > 5.5 && f.sag > 1.8).map(f => { const y = vmQuad(f.P, (f.t0 + f.t1) / 2, 'y'); return [y ? y[2] : 0, f.sag * f.v] }).filter(q => q[0] > 0.7 * L.G && q[0] < 1.4 * L.G), g = mid(Z, L.G);
+    if (Math.abs(g / L.G - 1) > 0.025) { const F2 = vmAgain(C, S, {...L, G: g}), v2 = worth(F2); if (v2 > v) { F = F2; v = v2; L.G = g } }
+    if (!best || v > best.v) best = {v, L, F}; left = left.filter(a => !(a.like > 0)) }
+  return {F: vmUnion(A, best ? best.F : [], best && best.L), look: best && best.L};
+}
+function vmUnion(A, F, L) {
+  const k = vmLook(A), all = A.map(q => ({...q, p: vmP1(q)}));
+  if (k && L && F.length && Math.abs(k.g[0] - L.g[0]) < 0.09 && Math.abs(k.g[1] - L.g[1]) < 0.09 && Math.abs(k.g[2] - L.g[2]) < 0.4 && Math.abs(Math.log(k.r / L.r)) < 0.3) for (const q of F) all.push({...q, p: vmP2(q)});
+  const K = []; for (const q of all.filter(q => q.p > 0.15).sort((a, b) => b.p - a.p)) if (!K.some(z => Math.min(z.t1, q.t1) - Math.max(z.t0, q.t0) > 0.35 * Math.min(q.t1 - q.t0, z.t1 - z.t0))) K.push(q);
+  return K.sort((a, b) => a.t0 - b.t0);
+}
+
+// ---------------------------------------------------------------- 4. Ishi's side, and the place
+// when Ishi had the tama in the air in one try, ms: [{a, b, top: how long after its middle it's highest, s, and at most one of: guess: only how long is known; tail: a run's last toss, b is
+// its end, n how many it had; soft: something may fall there or not; rest: it lay on the ken, and no toss began}]. a: the try (as vdPlan's items); rp: its
+// replay {sum, pts}, if it has one
+function vmFlights(a, rp) {
+  const F = [], st = a.stp || [], ns = +((a.sub || '').match(/(\d+) (?:steps|catches)/) || [])[1] || 0, many = st.length > 0 || ns > 1, judged = a.k == 1 || a.k == 4, air = a.air || 0, hit = a.hit != null ? a.hit : a.t;
+  if (a.k == 4 && a.hit == null) return [{a: a.t - 1200 - (air || 300), b: a.t + 900, soft: 1}];   // when it landed isn't known
+  if (rp && rp.held || a.tr == 10 || a.tr == 12 || /^ken |(on|in)to the tama|airplane|lighthouse|jumping stick/i.test((a.title || '') + ' ' + (a.sub || ''))) return [{a: hit - 1500 - 1000 * st.length, b: hit + 900, soft: 1}];   // a ken trick: the tama is in the hand, and it's the ken that flies
+  const P = rp && rp.pts, R = rp && rp.sum; let had = false;
+  if (P && P.length > 4 && R && R.land > 0) { had = true; const z = hit - R.land, S = [], up = p => p[1] === 2 || p[1] === 0;
+    for (let i = 0; i < P.length;) { let j = i; while (j + 1 < P.length && up(P[j + 1]) === up(P[i])) j++;
+      if (up(P[i])) { const s = [P[i][0] - 10, j + 1 < P.length ? P[j + 1][0] - 5 : P[j][0]], l = S[S.length - 1]; if (l && s[0] - l[1] < 45) l[1] = s[1]; else S.push(s) } i = j + 1 }
+    const zAt = t => { let i = 0; while (i < P.length - 1 && P[i + 1][0] <= t) i++; return P[i][4] };           // how high above the ken, mm
+    const L = st.map(s => R.land - (s[0] - (a.t - hit))).concat(R.rel >= 0 && R.land > R.rel ? [R.land] : []); let ok = !judged;
+    for (const s of S) { const l = L.find(l => l > s[0] + 80 && l < s[1] + 90), e = l != null ? l : s[1], D = e - s[0];
+      if (judged && Math.abs(z + e - hit) < 70 && (many ? D > 80 : D > 0.72 * air && D < 1.5 * air + 60)) ok = true;
+      if (D >= 180 && s[0] > P[0][0] + 15) F.push({a: z + s[0], b: z + e, top: Math.max(-0.06, Math.min(0.15, 0.028 + 0.42 * (zAt(e - 5) - zAt(s[0] - 15)) / 9.81 / D))}) }
+    // where no toss of the replay ends at the knock, its landing isn't that knock (older stands, some bounce-outs), and its times say nothing
+    if (!ok) { F.length = 0; if (!many && air >= 220) F.push({a: hit - air, b: hit, guess: 1}) }
+  } else if (air >= 220 && !(many && judged)) F.push({a: hit - air, b: hit, guess: 1});
+  if (many && !had) { const n = Math.max(ns, st.length + 1); F.push({a: hit - 1000 * Math.max(4, 1.1 * n), b: hit - 700, soft: 1}); if (judged) F.push({a: hit - 700, b: hit, tail: 1, n}) }
+  if (a.k == 1) F.push({a: hit, b: hit + 900, rest: 1});                // (a toss this soon after would have been a step of the same try)
+  if (a.k == 4 || a.k == 2) F.push({a: hit - 20, b: hit + 900, soft: 1});
+  return F;
+}
+// what Ishi's tosses T (s) and the clip's falls F say for one shift: d, the clip's second at Ishi's 0. {s, n: tosses with a fall, m: tosses in the clip}
+// W: the parts of the clip that were read, [[from, to]]
+function vmMove(F, T, d, W) {
+  let s = 0, n = 0, m = 0; const used = new Set(), NONE = -0.9;
+  for (const f of T) { if (f.soft || f.rest) continue; const a = f.a + d, b = f.b + d; let bv = 0, bi = -1;
+    if (f.tail) { if (!W.some(w => b >= w[0] + 0.3 && b <= w[1] - 0.05)) continue; m++;
+      F.forEach((q, i) => { const e = (q.t1 - b + 0.01) / 0.035; if (q.p < 0.08 || used.has(i) || Math.abs(e) > 3) return; const v = q.p * (2.2 - Math.min(4, e * e / 2)); if (v > bv) { bv = v; bi = i } });
+      if (bi >= 0) { used.add(bi); n++; s += bv + (F.filter(q => q.p > 0.7 && q.t1 <= b + 0.1 && q.t1 > b - 1.1 * f.n).length === f.n ? 1.2 : 0) } else s += NONE * 0.7; continue }
+    const w = W.length === 1 ? W[0] : W.find(w => (a + b) / 2 >= w[0] && (a + b) / 2 <= w[1]); if (!w) continue; const vis = Math.min(b, w[1]) - Math.max(a, w[0]); if (vis < 0.15) continue; m++;
+    F.forEach((q, i) => { if (q.p < 0.08 || used.has(i)) return; const o = Math.min(q.t1, b) - Math.max(q.t0, a); if (o < 0.55 * (q.t1 - q.t0)) return;
+      // (the top of a fall comes after the middle of the toss where the tama lands above where it left, as from the string's end up to a cup:
+      // top, by how far the replay has it rise; 541 tosses, within 0.055 s in 9 of 10. Where only the air time is known, 0.08 is the middle)
+      const out = Math.max(0, a - 0.05 - q.t0) + Math.max(0, q.t1 - b - 0.04), e = a < w[0] || b > w[1] ? 0 : f.guess ? (q.apex - (a + b) / 2 - 0.08) / 0.055 : (q.apex - (a + b) / 2 - f.top) / 0.036, v = q.p * (2.6 - 14 * out - Math.min(4, e * e / 2) * 0.8 + Math.min(1, o / (b - a))); if (v > bv) { bv = v; bi = i } });
+    if (bi >= 0) { used.add(bi); n++; s += Math.max(NONE, bv) } else s += NONE * Math.min(1, vis / 0.35) * (f.guess ? 0.6 : 1) }
+  F.forEach((q, i) => { if (q.p <= 0.4 || used.has(i)) return;
+    if (T.some(f => f.rest && q.t0 > f.a + d + 0.02 && q.t0 < f.b + d)) s -= 2.4 * q.p; else if (!T.some(f => f.soft && Math.min(q.t1, f.b + d) - Math.max(q.t0, f.a + d) > 0.5 * (q.t1 - q.t0))) s -= 0.35 * q.p });
+  return {s, n, m};
+}
+// and what its landings (s) and the clip's sounds say: a sound within 45 ms of a landing, against how often one would be there by chance
+function vmSound(land, ons, dur, d) {
+  const lam = Math.max(0.7, ons.length / dur); let v = 0;
+  for (const l of land) { const x = l + d; if (x < 0.02 || x > dur - 0.02) continue; let e = 9; for (const o of ons) e = Math.min(e, Math.abs(o.t - x)); v += e < 0.045 ? Math.log(0.8 * 33 * Math.exp(-e * e / (2 * 0.012 * 0.012)) / lam + 0.25) : Math.log(0.25) }
+  return v;
+}
+// the place: F the falls, ons the sounds, tries as vdPlan's items, rp(a): a try's replay; B0 the date's guess (ms), dur the clip's seconds.
+// how: what's known of the date. 'near': the clocks were just compared, so it's good to about a second (of 27 clips the first frame came from
+// 0.5 s before it to 1 s after). 'old': compared some time ago, so to 10 s. 'cut': the clip may have lost its start, and be up to two minutes
+// later; that takes three tosses and more to say for it.
+// {B, sure, strong (sure enough to overrule Ishi), lead: over any place more than 0.14 s away, worth, n: tosses seen of m, h: landings heard}
+const VM_WM = 1.4, VM_HOW = {near: {lo: -2.2, hi: 1.7, lead: 5, worth: 4, n: 1}, old: {lo: -11, hi: 10.5, lead: 5.5, worth: 5, n: 1}, cut: {lo: -121, hi: 1.7, lead: 7, worth: 10, n: 3}};
+function vmPlace(F, ons, tries, rp, B0, dur, how, W) {
+  W = W || [[0, dur]]; const H = VM_HOW[how || 'near'], T = [], land = [], from = B0 - (H.hi + 6) * 1000, to = B0 + (dur - H.lo + 45) * 1000;
+  for (const a of tries) { if (a.t < from || a.t > to) continue; for (const f of vmFlights(a, rp ? rp(a) : null)) T.push({...f, a: (f.a - B0) / 1000, b: (f.b - B0) / 1000});
+    const h = a.hit != null ? a.hit : a.k == 1 ? a.t : null; if (a.k != 1 && a.k != 4) continue; if (h != null) land.push((h - B0) / 1000); for (const [dt] of a.stp || []) if (dt > 0 && dt < 40000) land.push((a.t - dt - B0) / 1000) }
+  land.sort((x, y) => x - y); const LD = land.filter((x, i) => !i || x - land[i - 1] > 0.02); T.sort((p, q) => p.a - q.a); if (!T.length && !LD.length) return null;
+  const date = d => { const e = d < -1 ? d + 1 : d > 0.5 ? d - 0.5 : 0; return how === 'cut' && d < -1 ? -3 : -e * e / (2 * (how === 'old' ? 9 : 0.0625)) }, L = [];
+  for (let d = H.lo; d <= H.hi; d += 1 / 120) { const near = T.filter(f => f.b + d > -1 && f.a + d < dur + 1), LN = LD.filter(x => x + d > 0 && x + d < dur); if (!near.length && !LN.length) { L.push({d, m: {s: 0, n: 0, m: 0}, v: date(d)}); continue }
+    const m = vmMove(F, near, d, W); L.push({d, m, v: VM_WM * m.s + vmSound(LN, ons, dur, d) + date(d)}) }
+  let b = L[0]; for (const l of L) if (l.v > b.v) b = l; let s2 = -1e9; for (const l of L) if (Math.abs(l.d - b.d) > 0.14 && l.v > s2) s2 = l.v;
+  // to the hundredth: by the sounds that meet its landings, where there are any
+  const E = []; for (const x of LD) { let m = 9; for (const o of ons) if (Math.abs(o.t - x - b.d) < Math.abs(m)) m = o.t - x - b.d; if (Math.abs(m) < 0.035) E.push(m) } const d = b.d + (E.length ? vmMed(E) : 0), lead = b.v - s2;
+  return {B: B0 - d * 1000, sure: lead >= H.lead && b.v >= H.worth && b.m.n >= H.n, strong: lead >= 10 && b.v >= 10 && b.m.n >= 2 && b.m.n + E.length >= 5, lead, worth: b.v, n: b.m.n, m: b.m.m, h: E.length, how: how || 'near'};
+}
+
+// ================================================================ in the page
+// a look at the movement is worth it: there's a date to go by, and a landing or a bounce-out of Ishi's about there
+function vmCan() {
+  if (VD.slow || VDH.demo || VD.B0 == null || !VD.atts || !vdTrailOk()) return false;
+  const H = VM_HOW[VD.fresh ? 'near' : 'old']; return VD.atts.some(t => (t.k == 1 || t.k == 4) && t.t > VD.B0 - H.hi * 1000 && (t.hit != null ? t.hit : t.t) < VD.B0 + (VD.dur - H.lo) * 1000);
+}
+// what to read of the clip: all of a short one; of a long one, round up to ten of Ishi's tosses where the date puts them, or where that's
+// good to 10 s only, the 24 s with the most sounds in them
+const VM_ALL = 24;
+function vmParts(T, ons, dur, how) {
+  if (dur <= VM_ALL) return [[0, dur]];
+  const L = how === 'near' ? T.filter(f => !f.soft && !f.rest && f.b > 0.5 && f.a < dur - 0.5) : [];
+  if (L.length < 3) { let s = 0, n = -1; for (const o of [{t: 0.5}, ...ons]) { const a = Math.max(0, Math.min(dur - VM_ALL, o.t - 0.5)), k = ons.filter(q => q.t >= a && q.t <= a + VM_ALL).length; if (k > n) { n = k; s = a } } return [[s, s + VM_ALL]] }
+  const P = L.length <= 10 ? L : Array.from({length: 10}, (_, i) => L[Math.round(i * (L.length - 1) / 9)]), W = [];
+  for (const f of P) { const a = Math.max(0, f.a - 1.3), b = Math.min(dur, f.b + 0.8), w = W[W.length - 1]; if (w && a < w[1] + 0.5) w[1] = Math.max(w[1], b); else W.push([a, b]) }
+  return W;
+}
+let vmCv = null, vmG2 = null;
+// the frames of those parts, their spots (vmReader); null when stopped
+async function vmRead(W0, fps, live, prog) {
+  const v = $('vd-clip'), vw = v.videoWidth, vh = v.videoHeight; if (!vw || !vh) return null; const sc = Math.min(1, 360 / Math.min(vw, vh)), W = Math.round(vw * sc / 2) * 2, H = Math.round(vh * sc / 2) * 2;
+  if (!vmCv) vmCv = document.createElement('canvas'); if (vmCv.width !== W || vmCv.height !== H || !vmG2) { vmCv.width = W; vmCv.height = H; vmG2 = vmCv.getContext('2d', {willReadFrequently: true}) }
+  const C = vmReader(W, H, fps, Math.ceil(VD.dur * fps) + 1), K = W0.map(w => [Math.ceil(w[0] * fps), Math.min(Math.floor(w[1] * fps), Math.floor((VD.dur - 0.02) * fps))]), all = K.reduce((s, q) => s + q[1] - q[0] + 1, 0); let i = 0;
+  for (const [a, b] of K) { for (let k = a; k <= b; k++) { const ok = await veSeek(v, k / fps + 0.3 / Math.max(fps, VD.fps || 30)); if (!live()) return null; if (ok) { const px = await vePic(v, vmG2, W, H); if (!live()) return null; C.give(k, px.slice()) } if (i++ % 5 === 0) prog(i / all) } C.done() }
+  C.n = i; return C;
+}
+// the whole look, once per clip: VD.mv = {on: running, stop: set to end it, r: the place (vmPlace), F: what falls, s: seconds it took}. A place
+// it's sure of is the clip's (VD.al.mv); one the sounds were sure of in a noisy clip needs its word (VD.al.ok)
+async function vmRun(tok) {
+  const M = VD.mv = {on: true, stop: false}, t0 = Date.now(), live = () => tok === VD.tok && !M.stop; let rd = null; vdEnhShow(); vdProg(0); vdWake(true);
+  try {
+    const v = $('vd-clip'); try { await v.play(); v.pause() } catch (e) {}
+    if (typeof vfPics === 'function') try { rd = VD.rd = await vfPics(true) } catch (e) { M.no = String(e && e.message || e) }
+    if (!live()) return;
+    const how = VD.fresh ? 'near' : 'old', rp = new Map(), T = [];
+    for (const a of VD.atts) if (Math.abs(a.t - VD.B0 - VD.dur * 500) < VD.dur * 500 + 170000) { rp.set(a, VDH.replay ? await VDH.replay(a.id, a.t) : null); for (const f of vmFlights(a, rp.get(a))) T.push({...f, a: (f.a - VD.B0) / 1000, b: (f.b - VD.B0) / 1000}) }
+    if (!live()) return;
+    const W = vmParts(T.sort((p, q) => p.a - q.a), VD.ons, VD.dur, how), C = await vmRead(W, Math.min(VM_FPS, VD.fps || 30), live, x => vdProg(x)); if (!C || !live()) return;
+    const Q = vmFind(C), at = h => vmPlace(Q.F, VD.ons, VD.atts, a => rp.get(a), VD.B0, VD.dur, h, W); let r = at(how); if (!r || !r.sure) { const c = at('cut'); if (c && c.sure) r = c }
+    M.F = Q.F; M.r = r; M.n = C.n; M.W = C.W; M.H = C.H; M.rp = rp; const al = VD.al;
+    if (r && r.sure) { VD.al = {B: r.B, n: r.n + r.h, s: r.worth, s2: r.worth - r.lead, mv: true, strong: r.strong}; VD.B = r.B; VD.by = 'move'; try { sessionStorage.setItem('sd.vd-mv', JSON.stringify({sig: vdSig(VD.f), B: VD.B, al: VD.al})) } catch (e) {} }
+    else if (al && r && r.lead >= 3 && Math.abs(r.B - al.B) < 60) al.ok = true;
+  } catch (e) { M.no = String(e && e.message || e) } finally { M.on = false; M.s = (Date.now() - t0) / 1000; if (rd) { M.rd = rd.n; rd.close() } if (live()) { vdProg(null); vdWake(false) } }
+  if (!live() || VD.busy) return; vdReplan(); await vdStill(tok); if (live() && !VD.busy) vdReady();
+}
+// the place it found, kept in this tab: the page is opened anew after a trip to Ishi with the video's changes, and the clip isn't read again for it
+function vmKept() {
+  try { const o = vdEnhDone() && JSON.parse(sessionStorage.getItem('sd.vd-mv') || 'null'); if (!o || o.sig !== vdSig(VD.f) || !(o.B > 0) || !o.al) return false; VD.al = o.al; VD.B = o.B; VD.by = 'move'; VD.mv = {on: false, kept: true}; return true } catch (e) { return false }
+}
+// the tama's path from what falls, for the tries that Use video found none for (no replay, or a tama its finder can't tell from the room):
+// each toss of Ishi's in which something was seen falling, its dots along that fall, on to the landing where that's a frame or two off. A run
+// whose steps aren't on the phone has them all. Returns how many tries got one (VD.trail, as vdTrailRun's: src 'f')
+function vmPaths() {
+  const M = VD.mv, used = new Set(); if (!M || !M.F || !VD.al || !VD.al.mv) return 0; if (!VD.trail) VD.trail = new Map(); let n = 0;
+  const dots = (q, end) => { const u0 = (q.t0 + q.t1) / 2, X = vmQuad(q.P, u0, 'x'), Y = vmQuad(q.P, u0, 'y'), D = [], fps = Math.min(60, VD.fps || 30); if (!X || !Y) return D;
+    for (let k = Math.ceil(q.t0 * fps - 0.01); k / fps <= end + 0.005; k++) { const t = k / fps, u = t - u0, x = (X[0] + X[1] * u + X[2] * u * u / 2) / M.W, y = (Y[0] + Y[1] * u + Y[2] * u * u / 2) / M.H; if (x > 0 && x < 1 && y > 0 && y < 1) D.push({t, x, y, src: 'f', sure: 1}) } return D };
+  for (const p of VD.plan) { if (VD.trail.has(p.a.id)) continue; const D = [];
+    for (const f of vmFlights(p.a, M.rp.get(p.a))) { if (f.soft || f.rest) continue; const b = (f.b - VD.B) / 1000, a = f.tail ? b - 1.1 * f.n : (f.a - VD.B) / 1000;
+      for (const q of M.F) { if (q.p < 0.45 || used.has(q) || q.t1 > b + 0.08 || Math.min(q.t1, b) - Math.max(q.t0, a) < 0.55 * (q.t1 - q.t0)) continue; used.add(q); D.push(...dots(q, b > q.t1 && b - q.t1 < 0.075 ? b : q.t1)) } }
+    if (D.length < 5) continue; D.sort((x, y) => x.t - y.t); VD.trail.set(p.a.id, {dots: D, t0: D[0].t, t1: D[D.length - 1].t, mv: true}); n++ }
+  return n;
+}
+// a landing at h (the clip's s) that the movement shows: something fell until just then
+const vdSeenAt = h => !!(VD.al && VD.al.mv && VD.mv && VD.mv.F && VD.mv.F.some(q => q.p > 0.5 && q.t1 > h - 0.1 && q.t1 < h + 0.07));
 
 (async()=>{
  try{DATA=await vdData()}catch(e){DATA=null}
