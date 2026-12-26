@@ -6,7 +6,7 @@
 <meta name="format-detection" content="telephone=no">
 <meta name="robots" content="noindex">
 <title>SmartDama video</title>
-<!-- The video page (page build 53, question 51). SmartDama's dashboard opens it with its tries in
+<!-- The video page (page build 54, question 51). SmartDama's dashboard opens it with its tries in
      the link (after the #, so they never leave the phone). It's on HTTPS so it can offer the phone's share
      sheet: Save Video, TikTok, Messages. The video is made here, on the phone, with video_core.js. -->
 <style>
@@ -745,6 +745,7 @@ function vdInfo(){
   'landings '+L.length+', '+K.length+' with a knock, '+K.filter(p=>vdHeardAt(p.h,.08)).length+' heard',
   ...(VD.mv?['movement: '+(VD.mv.kept?'as before the trip, ':'')+(VD.mv.r?VD.mv.r.n+' of '+VD.mv.r.m+' tosses, '+VD.mv.r.h+' heard, worth '+r(VD.mv.r.worth)+', ahead '+r(VD.mv.r.lead)+' ('+VD.mv.r.how+(VD.mv.r.sure?VD.mv.r.strong?', strong':', sure':'')+'), ':'')+(VD.mv.F||[]).filter(q=>q.p>.5).length+' falls, '+(VD.mv.n||0)+' frames in '+r(VD.mv.s)+' s'+(VD.mv.rd?' from the file':'')+(VD.mv.no?' ('+VD.mv.no+')':'')]:[]),
   ...(VD.fast?['video '+(VD.fast.ok?'from the file: '+VD.fast.n+' frames, '+VD.fast.fps+' a second, in '+VD.fast.s+' s, '+VD.fast.from+(VD.fast.two?', both at once':'')+(VD.fast.spent?', spent '+VD.fast.spent.map(x=>(x/1000).toFixed(1)).join('/')+' s':'')+', looks '+[VD.fast.look,...VD.fast.same].join('/'):'by playing it: '+VD.fast.no)]:[]),
+  ...(VD.sat||VD.satNo?['sat: '+(VD.satNo||(VD.sat.of.map(q=>q[0]+(q[1]<0?'':'.'+(q[1]+1))+' '+q[2]+' '+q[3]+'/'+q[4]+'/'+q[5]).join(', ')||'nothing to ask'))]:[]),
   ...(VD.sync?['finished sound '+(VD.sync.d!=null?Math.round(VD.sync.d*1000)+' ms ahead, '+(VD.sync.ok?'moved':VD.sync.no||'left'):VD.sync.no)]:[]),
   VD.took?'read in '+r(VD.took)+' s, '+VE_PIC.n+' frames, '+(VD.took_n||'')+', late '+VE_PIC.helped+'/'+VE_PIC.vain+(c&&c.F?', sees '+VD.sees+' '+(VD.contest||(c.F.usual===false?'learned':'usual')):''):'not read'].join(' · ');
 }
@@ -757,7 +758,7 @@ function vdEnhWindow(i){                              // the hold, in the clip's
 async function vdEnhance(){
  if(VD.busy||!vdEndOk()||!vdPlaceSure())return;
  const L=vdEnhJudge();if(!L.length)return;
- const tok=VD.tok,v=$('vd-clip'),ch=[],ask=[],T0=Date.now(),SEEN=new Set();let n=0,seen=0;VD.sees=null;VD.took=0;   // SEEN: the tries the video could check, each once
+ const tok=VD.tok,v=$('vd-clip'),ch=[],ask=[],T0=Date.now(),SEEN=new Set();let n=0,seen=0,birds=0;VD.sees=null;VD.took=0;VD.sat=VD.satNo=null;   // SEEN: the tries the video could check, each once
  VD.busy=true;$('vd-enh').hidden=true;vdAct([]);vdWake(true);
  try{
   try{await v.play();v.pause()}catch(e){}           // (an iPhone gives frames to a clip that has played once)
@@ -775,7 +776,7 @@ async function vdEnhance(){
    let r=null;try{r=await vdEnded(v,a,b,p.a.k==1?'stay':'off')}catch(e){r=null}   // with Ishi's call (CodeGen's 4th argument)
    if(tok!==VD.tok)return;
    // page build 65: a catch's seat, where the frames put the tama on the ken (video_seat_call.js): a cup, a cup's edge, the spike
-   if(p.a.k==1&&typeof vsReadStay==='function'){
+   if(p.a.k==1&&typeof vsReadStay==='function'&&typeof vwRun!=='function'){   // (54: vwRun, below, reads that where the page has it)
     const nx=VD.plan[i+1],next=nx?(nx.steps.length?nx.steps[0].t:nx.t-(nx.a.air||0)/1000):null;
     let rp=null,st=null;try{rp=VDH.replay?await VDH.replay(p.a.id,p.a.t):null;st=await vsReadStay(v,p,rp,{until:vdEnhWindow(i)[1]})}catch(e){st=null}
     if(tok!==VD.tok)return;
@@ -826,16 +827,19 @@ async function vdEnhance(){
    if(VD.sees===false){VD.chk.clear();VD.seats.clear();SEEN.clear()}
    seen=SEEN.size;
   }
+  // video page 54 (Dec 26: "why does that video still not say bird?"): a landing that Ishi put on the spike and the picture has on a cup's edge is a Bird
+  // (video_sit.js): in any light the tama could be followed in, and in the middle of a try as well. For the cards and the list: Ishi keeps its own word
+  if(typeof vwRun==='function'){try{birds=await vwRun(tok,(i,n)=>{vdSay('Looking at how it sat…','');vdProg(i/n)})}catch(e){VD.satNo=String(e&&e.message||e)}if(tok!==VD.tok)return}
   if(VD.seats.size||VD.chk.size)vdSeatSave();         // page build 65: the cards and the list with the video's seats and ticks
   vdReplan();
  }finally{VD.busy=false;vdProg(null);vdWake(false);VD.took=(Date.now()-T0)/1000;if(VD.rd){VD.took_n=VD.rd.n+' from the file, '+VD.rd.again+' starts';VD.rd.close()}else VD.took_n='from the player: '+(VD.rdNo||'')}
  VD.enh=true;try{sessionStorage.setItem('sd.vd-enh',vdSig(VD.f))}catch(e){}
  if(VD.trail&&VD.trail.size)await vdStill(tok);
  if(tok!==VD.tok)return;
- const trailed=VD.trail&&VD.trail.size?' · the tama’s path on '+VD.trail.size:'';
- if(!ch.length){if(VD.sees===false&&trailed)vdSay('Got the tama’s path','on '+VD.trail.size+(VD.trail.size==1?' try':' tries')+' · Ishi’s results stand');
+ const trailed=VD.trail&&VD.trail.size?' · the tama’s path on '+VD.trail.size:'',named=birds?' · '+(birds==1?'a Bird':birds+' Birds')+' named':'';
+ if(!ch.length){if(VD.sees===false&&trailed)vdSay('Got the tama’s path','on '+VD.trail.size+(VD.trail.size==1?' try':' tries')+(named||' · Ishi’s results stand'));
   else if(VD.sees===false)vdSay('The tama is hard to see in this clip','Ishi’s results stand. More light, or another angle, shows it better.');
-  else vdSay(seen?'The video agrees with Ishi':'The video can’t check these tries',(seen?seen+(seen==1?' try':' tries')+' checked':'')+trailed);
+  else vdSay(seen?'The video agrees with Ishi':'The video can’t check these tries',(seen?seen+(seen==1?' try':' tries')+' checked':'')+trailed+named);
   vdAct([['Add the cards',vdMake],['Another clip',vdOpen,1]]);if(typeof vfNext==='function')vfNext();return}
  vdSay('Saving to Ishi…',ch.length+(ch.length==1?' try':' tries')+' changed');
  let ok=false;try{ok=await VDH.amend(ch,VD.f)}catch(e){ok=false}
@@ -4386,6 +4390,177 @@ function vqDots(P, C, z, r) {
   return D;
 }
 if (typeof module !== 'undefined') module.exports = {vqSpots, vqShift, vqFrame, vqWay, vqRoom, vqFollow, vqSure, vqDots};
+
+// video_sit.js -- where the tama sat after a landing: on the spike, or beside it on a cup's edge (a Bird) (CodeGen, Dec 26; video page 54)
+//
+// To Ishi the two are alike: the ken upright, the tama still on top. In the picture they aren't: on the spike the tama is in line with the handle, in
+// a Bird it's a tama's radius to the side, over a cup, with the spike next to it. So for each place the tama could be, the ken is drawn as it would
+// have to be seen then, and the place whose drawing suits the picture best is the answer. Nothing here goes by the ken's colour, or the tama's:
+//  1. Ishi's replay says how the ken leaned, the tama's path (video_trail.js, video_track.js) where the tama is; its circle is fitted once more to
+//     its outline (vwCircle). What's not known is the camera: its heading, and how far it looks down. Those are searched (vwBest);
+//  2. what the ken, the tama and the rest look like is learned in every clip: first from what's right under the tama where it rests, then from where the
+//     best drawings have the ken (vwLearn). A hand round the handle costs little: any part of the ken may be covered;
+//  3. a drawing is worth as much as the colours inside its outline are the ken's rather than the room's, and, where the ken stands in front of the
+//     tama, the ken's rather than the tama's. So the tip of the spike before the tama speaks for a Bird.
+// On 130 filmed landings the place was right in 123 of all six (three cups, the spike, two edges). Plain JS, for the page and for Node.
+'use strict';
+const VW_R = 31, VW_ZA = 117, VW_KL = 164;             // mm: the tama's radius; the cross-piece's middle and the spike's tip, up the ken from the base cup's rim
+const VW_HAN = [[0, 19], [9, 19], [10, 17.4], [29, 16.87], [49.5, 17.67], [52, 17.47], [58, 15.1], [72, 11.15], [80.5, 9.18], [89.5, 7.8], [105.5, 6.19], [117, 5.5]];   // the handle's radius up it
+// where the tama's middle is (mm; x to the big cup, z up the ken): in the cups, on the spike, on the big and the small cup's edge
+const VW_SEAT = {cup0: [59.8, 0, VW_ZA], cup1: [-60.3, 0, VW_ZA], cup2: [0, 0, -25.9], spike: [0, 0, 161.3], edge0: [34.8, 0, 166.5], edge1: [-34.8, 0, 165]};
+const VW_UP = {cup0: [1, 0, 0, .5], cup1: [-1, 0, 0, .5], cup2: [0, 0, -1, .5], spike: [0, 0, 1, .5], edge0: [0, 0, 1, .7], edge1: [0, 0, 1, .7]};   // which way is up there, and how nearly (cosine)
+const VW_FOCAL = 1.29;                                 // a phone's focal length over its picture's short side
+const VW_PX = 13;                                      // the tama's radius in the windows that are read, px
+const VW_BINS = 288, VW_HID = .3;                      // colours are told apart in this many bins; this much of the ken may be hidden
+// the ken as discs, 3 mm apart: [its middle, the axis square to it, its radius]
+const VW_DISC = (() => {
+  const D = [], han = z => { let k = 1; while (k < VW_HAN.length - 1 && z > VW_HAN[k][0]) k++; const a = VW_HAN[k - 1], b = VW_HAN[k]; return a[1] + Math.min(1, (z - a[0]) / (b[0] - a[0])) * (b[1] - a[1]) };
+  const bar = x => x <= -22.27 ? 23 : x < -5 ? 33.34 - Math.sqrt(20.13 ** 2 - (x + 5) ** 2) : x <= 5 ? 13.21 : x < 24.97 ? 36.51 - Math.sqrt(23.3 ** 2 - (x - 5) ** 2) : 24.5;
+  for (let z = 0; z <= VW_ZA; z += 3) D.push([0, 0, z, 2, han(z)]); for (let z = VW_ZA + 3; z <= VW_KL; z += 3) D.push([0, 0, z, 2, Math.min(5, 5 - (z - VW_KL + 7.6) * .58)]); for (let x = -37; x <= 37.01; x += 2.96) D.push([x, 0, VW_ZA, 0, bar(x)]);
+  return D })();
+const vwDot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+// the ken's three axes in the replay's room (z up), from the two that a replay's point holds (x100)
+function vwAxes(kx, kz) { const u = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l] }, Z = u(kz), x = u(kx), d = vwDot(x, Z), X = u([x[0] - d * Z[0], x[1] - d * Z[1], x[2] - d * Z[2]]); return [X, [Z[1] * X[2] - Z[2] * X[1], Z[2] * X[0] - Z[0] * X[2], Z[0] * X[1] - Z[1] * X[0]], Z] }
+// the places that a ken with its axes A (its lean, so) can hold a tama in; an edge only with the ken leaning so that the tama rests against the spike
+function vwCan(A) { const u = [A[0][2], A[1][2], A[2][2]]; return Object.keys(VW_UP).filter(s => { const q = VW_UP[s]; return vwDot(q, u) >= q[3] && !(s === 'edge0' && u[0] < -.1) && !(s === 'edge1' && u[0] > .1) }) }
+// The ken as it's seen in the window f = {w, h: its size, cx, cy, r: the tama's circle, A: the ken's axes, ox, oy: the tama from the picture's middle, short: the
+// picture's short side}, all px, into L: 0 nothing, 1 the ken, 2 the tama, 3 the ken in front of the tama. v = {s: the seat, u: this many mm further up the
+// ken, th: the camera's heading, ph: how far it looks down, ro: its roll, k, dx, dy: the tama's size and place a little off (radii)}
+function vwDraw(f, v, L) {
+  const w = f.w, h = f.h, r = f.r * (v.k || 1), cx = f.cx + (v.dx || 0) * f.r, cy = f.cy + (v.dy || 0) * f.r, r2 = r * r, fo = VW_FOCAL * f.short, zT = fo * VW_R / r, Tx = f.ox * zT / fo, Ty = f.oy * zT / fo, S = VW_SEAT[v.s], Sz = S[2] + (v.u || 0);
+  const c = Math.cos(v.th), s = Math.sin(v.th), cp = Math.cos(v.ph), sp = Math.sin(v.ph), cr = Math.cos(v.ro || 0), sr = Math.sin(v.ro || 0), F = [-s * cp, c * cp, -sp], u0 = [-s * sp, c * sp, cp];
+  const R = [c * cr + u0[0] * sr, s * cr + u0[1] * sr, u0[2] * sr], U = [u0[0] * cr - c * sr, u0[1] * cr - s * sr, u0[2] * cr], m = f.A.map(a => [vwDot(a, R), -vwDot(a, U), vwDot(a, F)]);   // each of the ken's axes: right, down, away
+  L.fill(0, 0, w * h); for (let y = Math.max(0, Math.ceil(cy - r)); y <= Math.min(h - 1, cy + r); y++) { const d = Math.sqrt(Math.max(0, r2 - (y - cy) ** 2)); for (let x = Math.max(0, Math.ceil(cx - d)), e = Math.min(w - 1, cx + d); x <= e; x++) L[y * w + x] = 2 }
+  for (const d of VW_DISC) {
+    const a = d[0] - S[0], b = -S[1], g = d[2] - Sz, X0 = a * m[0][0] + b * m[1][0] + g * m[2][0], Y0 = a * m[0][1] + b * m[1][1] + g * m[2][1], Z0 = a * m[0][2] + b * m[1][2] + g * m[2][2], X = Tx + X0, Y = Ty + Y0, Z = zT + Z0; if (Z < 60) continue;
+    const k = fo / Z, q = k * d[4], e = d[3] === 2 ? m[0] : m[1], n = d[3] === 2 ? m[1] : m[2], ax = q * (e[0] - e[2] * X / Z), ay = q * (e[1] - e[2] * Y / Z), bx = q * (n[0] - n[2] * X / Z), by = q * (n[1] - n[2] * Y / Z), t = 1.35 * k * k;
+    const xx = ax * ax + bx * bx + t, yy = ay * ay + by * by + t, xy = ax * ay + bx * by, det = xx * yy - xy * xy, hy = Math.sqrt(yy), ex = k * X - f.ox + cx, ey = k * Y - f.oy + cy;   // its ellipse, no thinner than the discs are apart
+    for (let y = Math.max(0, Math.ceil(ey - hy)), y1 = Math.min(h - 1, ey + hy); y <= y1; y++) { const p = y - ey, z = det / yy * (1 - p * p / yy); if (z < 0) continue; const hw = Math.sqrt(z), mx = ex + xy / yy * p;
+      for (let x = Math.max(0, Math.ceil(mx - hw)), x1 = Math.min(w - 1, mx + hw); x <= x1; x++) { const i = y * w + x, l = L[i]; if (l === 0) { const o = (x - cx) ** 2 + (y - cy) ** 2; if (o > r2) L[i] = 1 } else if (l === 2 && Z0 < -Math.sqrt(Math.max(0, VW_R * VW_R - ((x - cx) ** 2 + (y - cy) ** 2) * (zT / fo) ** 2)) - .5) L[i] = 3 } } }
+  return L;
+}
+// a pixel's bin: how light it is, by two differences of its colours
+function vwBin(R, G, B) { const l = R > G ? (R > B ? R : B) : G > B ? G : B, q = l + 24, a = Math.floor((R - G) / q * 9 + 2), b = Math.floor((G - B) / q * 9 + 2); return (Math.min(7, l >> 5) * 6 + (a < 0 ? 0 : a > 5 ? 5 : a)) * 6 + (b < 0 ? 0 : b > 5 ? 5 : b) }
+// the circle near (x, y, r) that the picture px (w x h) has an edge along: the step in its light there, at 64 points round it, those that rest on the ken for less
+function vwCircle(px, w, h, x, y, r) {
+  const at = (u, v) => { const a = Math.round(u), b = Math.round(v), j = 4 * ((b < 0 ? 0 : b >= h ? h - 1 : b) * w + (a < 0 ? 0 : a >= w ? w - 1 : a)); return .35 * px[j] + .5 * px[j + 1] + .15 * px[j + 2] };
+  const P = vwCircle.P || (vwCircle.P = Array.from({length: 64}, (_, k) => { const t = k * Math.PI / 32; return [Math.cos(t), Math.sin(t), Math.sin(t) > .75 ? .25 : 1] }));
+  const val = (X, Y, q) => { const d = Math.max(1.2, .07 * q); let s = 0, n = 0; for (const [c, z, m] of P) { const a = X + c * q, b = Y + z * q; if (a < 1 || b < 1 || a > w - 2 || b > h - 2) continue; const g = Math.abs(at(X + c * (q + d), Y + z * (q + d)) - at(X + c * (q - d), Y + z * (q - d))); s += m * (g < 28 ? g : 28); n += m } return n > 20 ? s / n - .8 * Math.hypot(X - x, Y - y) / r - .8 * Math.abs(Math.log(q / r)) : 0 };
+  let b = {v: val(x, y, r), x, y, r}; for (const [st, rs, k] of [[.12, .1, 4], [.05, .05, 3], [.02, .02, 2]]) { const c = b; for (let i = -k; i <= k; i++) for (let j = -k; j <= k; j++) for (let m = -k; m <= k; m++) { const X = c.x + i * st * r, Y = c.y + j * st * r, q = c.r * (1 + m * rs), v = val(X, Y, q); if (v > b.v) b = {v, x: X, y: Y, r: q} } }
+  return b;
+}
+// The windows that are read: the picture round the tama's circle c = {x, y, r} (px of the image px, w x h, whose left top is at (x0, y0) of the whole picture, W x H at
+// that size), made as big as VW_PX says, as far round it as a ken can reach
+function vwWindow(px, w, h, c, x0, y0, W, H, A, t) {
+  const s = c.r / VW_PX, n = Math.ceil(9.2 * VW_PX), m = Math.ceil(8.6 * VW_PX), cx = n / 2, cy = 2.2 * VW_PX, k = Math.max(1, Math.round(s)), bin = new Uint16Array(n * m);
+  for (let y = 0, i = 0; y < m; y++) for (let x = 0; x < n; x++, i++) { const X = c.x + (x - cx) * s, Y = c.y + (y - cy) * s; let a = 0, b = 0, g = 0, z = 0;
+    for (let u = 0; u < k; u++) for (let v = 0; v < k; v++) { const p = Math.round(X + ((u + .5) / k - .5) * s), q = Math.round(Y + ((v + .5) / k - .5) * s); if (p < 0 || q < 0 || p >= w || q >= h) continue; const j = 4 * (q * w + p); a += px[j]; g += px[j + 1]; b += px[j + 2]; z++ }
+    bin[i] = z ? vwBin(a / z, g / z, b / z) : VW_BINS }
+  return {w: n, h: m, cx, cy, r: VW_PX, bin, A, t, ox: (c.x + x0 - W / 2) / s, oy: (c.y + y0 - H / 2) / s, short: Math.min(W, H) / s};
+}
+// ---- the looks: how much a colour speaks for the ken against the room (B) and against the tama (T). Z: the stays, [{F: their windows, view}]; first by where they
+// can't but be, then by the views found
+let vwBuf = null;
+const vwMask = n => vwBuf && vwBuf.length >= n ? vwBuf : vwBuf = new Uint8Array(n);
+function vwLooks(Z, seen) {
+  const K = new Float64Array(VW_BINS + 1), T = new Float64Array(VW_BINS + 1), B = new Float64Array(VW_BINS + 1);
+  for (const z of Z) { if (seen && !z.view) continue; for (const f of z.F) { const L = seen ? vwDraw(f, z.view, vwMask(f.w * f.h)) : null;
+    for (let y = 0, i = 0; y < f.h; y++) for (let x = 0; x < f.w; x++, i++) { const a = (x - f.cx) / f.r, b = (y - f.cy) / f.r, d = Math.hypot(a, b), l = L ? L[i] : 0, c = f.bin[i];
+      if (d < .93) { if (l === 3) K[c]++; else if (d < .85) T[c]++ } else if (d > 1.12) { if (L ? l & 1 : b > 1.02 && b < 1.75 && a > -.45 && a < .45) K[c]++; else if (L || d > 1.9) B[c]++ } } } }
+  const p = H => { H[VW_BINS] = 0; let s = 0; for (const v of H) s += v; return Array.from(H, v => (v / (s || 1) + 3e-4) / (1 + 3e-4 * VW_BINS)) }, k = p(K), t = p(T), b = p(B), o = {B: Float32Array.from(k, (v, i) => Math.log((1 - VW_HID) * v / b[i] + VW_HID)), T: Float32Array.from(k, (v, i) => Math.log(.9 * v / t[i] + .1))};
+  o.B[VW_BINS] = o.T[VW_BINS] = 0; return o;
+}
+// ---- the best view of one seat: what it's worth, per tama's disc, less what it asks of the camera. W: the looks, with ph (how far the camera looks down in this clip) and
+// th (its heading, where the try's other landings tell it: [rad, how sure, rad])
+const VW_D = Math.PI / 180, VW_STEP = {th: [9 * VW_D, 4 * VW_D, 1.5 * VW_D], ph: [.12, .05, .02], ro: [.06, .03, .012], u: [6, 3, 1.5], dy: [.06, .03, .015], dx: [.06, .03, .015], k: [.04, .02, .01]};
+const VW_UMAX = {spike: [0, 20], edge0: [-5, 5], edge1: [-5, 5]};       // (a tama can stick on the spike before it's all the way down)
+function vwWorth(F, W, v) {
+  let s = 0; for (const f of F) { const L = vwDraw(f, v, vwMask(f.w * f.h)), b = f.bin, n = f.w * f.h, B = W.B, T = W.T; for (let i = 0; i < n; i++) { const l = L[i]; if (l === 1) s += B[b[i]]; else if (l === 3) s += T[b[i]] } }
+  let q = ((v.ph - (W.ph == null ? .1 : W.ph)) / .25) ** 2 + ((v.ro || 0) / .1) ** 2 + (((v.k || 1) - 1) / .06) ** 2 + ((v.dx || 0) ** 2 + (v.dy || 0) ** 2) / .0064 + ((v.u || 0) / 12) ** 2;
+  if (W.th) { const d = Math.atan2(Math.sin(v.th - W.th[0]), Math.cos(v.th - W.th[0])); q += Math.min(9, (d / W.th[1]) ** 2) * 1.5 }
+  return s / (F.length * Math.PI * VW_PX * VW_PX) - .075 * q;
+}
+function vwBest(F, W, s, deep) {
+  const V = [], mid = [F[F.length >> 1]], c = W.ph == null ? .1 : W.ph; for (const ph of W.ph == null ? [-.2, .1, .4] : [c - .1, c + .1]) for (let a = 0; a < 360; a += 12) { const v = {s, th: a * VW_D, ph, ro: 0, k: 1, dx: 0, dy: 0, u: 0}; v.v = vwWorth(mid, W, v); V.push(v) }
+  V.sort((p, q) => q.v - p.v); const top = []; for (const v of V) { if (top.length >= (deep ? 4 : 2)) break; if (!top.some(t => Math.abs(Math.sin((t.th - v.th) / 2)) < .15)) top.push(v) }
+  let best = null; const M = VW_UMAX[s];
+  for (const t of top) { let q = Object.assign({}, t, {v: vwWorth(F, W, t)});
+    for (let l = 0; l < (deep ? 3 : 2); l++) for (let i = 0, on = true; on && i < 4; i++) { on = false; for (const p of deep ? M ? ['th', 'ph', 'ro', 'u', 'dy', 'dx', 'k'] : ['th', 'ph', 'ro', 'dy', 'dx', 'k'] : ['th', 'ph']) for (const g of [1, -1]) { const n = Object.assign({}, q); n[p] += g * VW_STEP[p][l]; if (p === 'u' && (n.u < M[0] || n.u > M[1])) continue; n.v = vwWorth(F, W, n); if (n.v > q.v) { q = n; on = true; break } } }
+    if (!best || q.v > best.v) best = q }
+  return best;
+}
+// the looks of a clip, and how far its camera looks down, from all its stays: twice round
+async function vwLearn(Z, pause) {
+  let W = vwLooks(Z, false); W.ph = null;
+  for (let n = 0; n < 2; n++) { const P = []; for (const z of Z) { if (pause && !await pause()) return null; z.view = null; for (const s of vwCan(z.F[z.F.length >> 1].A)) { const v = vwBest(z.F, W, s, false); if (!z.view || v.v > z.view.v) z.view = v } if (z.view && z.view.v > 1) P.push(z.view.ph) }
+    let ph = null; if (P.length) { P.sort((a, b) => a - b); ph = P[P.length >> 1]; if (P.length < 4) ph = (ph * P.length + .1 * (4 - P.length)) / 4 } W = vwLooks(Z, true); W.ph = ph }
+  return W;
+}
+// one stay read: {seat: the best place, v: what it's worth, lead: how much more than any other kind of place, votes: the share of its pictures that say so by
+// themselves, R: all of the places, best first}
+async function vwRead(z, W, seats, pause) {
+  const R = []; for (const s of seats || vwCan(z.F[z.F.length >> 1].A)) { if (pause && !await pause()) return null; R.push(vwBest(z.F, W, s, true)) } if (!R.length) return null; R.sort((a, b) => b.v - a.v);
+  const kind = s => s.slice(0, 4), o = R.find(q => kind(q.s) !== kind(R[0].s)); return {seat: R[0].s, v: R[0].v, lead: o ? R[0].v - o.v : Infinity, votes: o ? z.F.filter(f => vwWorth([f], W, R[0]) > vwWorth([f], W, o)).length / z.F.length : 1, R};
+}
+// ================================================================ in the page
+// A Bird is only ever called where Ishi has the spike: a landing held this long (s), and worth this much; its edge ahead of the spike by this much, and by twice that
+// where a cup faces the camera: the tama is over the spike then in either (vwSide: how much of the cross-piece's length is seen, 0 to 1). (On 154 filmed landings, by
+// the picture alone, none that was held came out wrong by more than 0.19, and on the held spikes the page has read since, by 0.22 at the most, that one with a cup to the
+// camera; the first two Birds filmed led by 0.5 and 1.3, both seen from the side)
+const VW_STAY = .4, VW_LEAD = .35, VW_LEAST = 2.2, VW_SIDE = .5, VW_MOST = 10;
+const vwSide = (A, v) => { const c = Math.cos(v.th), s = Math.sin(v.th), sp = Math.sin(v.ph), cp = Math.cos(v.ph), cr = Math.cos(v.ro || 0), sr = Math.sin(v.ro || 0); return Math.abs(vwDot(A[0], [c * cr - s * sp * sr, s * cr + c * sp * sr, cp * sr])) };
+let vwCv = null, vwG = null, vwCv2 = null, vwG2 = null;
+// the clip's picture at its second t round the tama's circle c ({x, y} 0 to 1 of the picture, r of its width): where the tama is small, at the clip's own size
+async function vwGrab(v, t, c) {
+  if (!vwCv) { vwCv = document.createElement('canvas'); vwCv2 = document.createElement('canvas'); vwCv2.width = 90; vwCv2.height = 160; vwG2 = vwCv2.getContext('2d', {willReadFrequently: true}) }
+  if (!(await veSeek(v, t))) return null; if (!(typeof VD !== 'undefined' && VD.rd && VD.rd.v === v)) await vePic(v, vwG2, 90, 160);      // (a phone's picture can come late: that waits for it)
+  const k = Math.min(1, 20 / (c.r * v.videoWidth)), W = Math.round(v.videoWidth * k), H = Math.round(v.videoHeight * k), r = c.r * W, x = c.x * W, y = c.y * H, x0 = Math.max(0, Math.floor(x - 7.5 * r)), y0 = Math.max(0, Math.floor(y - 5 * r)), w = Math.min(W, Math.ceil(x + 7.5 * r)) - x0, h = Math.min(H, Math.ceil(y + 8 * r)) - y0;
+  if (w < 20 || h < 20) return null; if (vwCv.width !== w || vwCv.height !== h || !vwG) { vwCv.width = w; vwCv.height = h; vwG = vwCv.getContext('2d', {willReadFrequently: true}) }
+  vwG.setTransform(1, 0, 0, 1, -x0, -y0); if (typeof VD !== 'undefined' && VD.rd && VD.rd.v === v) { VE_PIC.n++; VD.rd.draw(vwG, W, H) } else vwG.drawImage(v, 0, 0, W, H); vwG.setTransform(1, 0, 0, 1, 0, 0);
+  return {px: vwG.getImageData(0, 0, w, h).data, w, h, x0, y0, W, H, x: x - x0, y: y - y0, r};
+}
+// a try's landings on the ken: [{t: when, i: which of its earlier landings (stp), or -1 the last, spike: Ishi put it there, end: until when at least}]
+function vwLands(p, next) {
+  const L = p.steps.map((s, i) => ({t: s.t, i, spike: /^spike\b/i.test(s.w)})), last = p.t - (p.a.air || 0) / 1000; if (!L.some(l => Math.abs(l.t - p.h) < .05)) L.push({t: p.h, i: -1, spike: p.a.cup === 3});
+  L.forEach((l, j) => { const n = L[j + 1]; l.end = n ? (j + 2 === L.length && p.a.k == 1 ? Math.max(l.t + .1, last) : n.t - .3) : p.a.k == 1 ? Math.min(p.h + .9, next - .1, VD.dur - .05) : p.t - .2 }); return L;
+}
+// The clip's landings on the spike looked at, wherever a try has a path and Ishi's replay: how many of them were Birds. Their tries get the words for it
+// (seatWords, as where a last landing sat has since page build 65)
+async function vwRun(tok, prog) {
+  const v = $('vd-clip'), live = () => tok === VD.tok, pause = async () => { await new Promise(r => setTimeout(r, 0)); return live() }, T = [], M = VD.sat = {n: 0, birds: 0, of: []}; if (!v.videoWidth) return 0;
+  for (let i = 0; i < VD.plan.length; i++) { const p = VD.plan[i], a = p.a, t = VD.trail && VD.trail.get(a.id); if (!t || !t.dots || t.mv || p.h == null || (a.k != 1 && a.k != 4)) continue;
+    let rp = null; try { rp = VDH.replay ? await VDH.replay(a.id, a.t) : null } catch (e) {} if (!live()) return 0; if (!rp || rp.held || !rp.sum || !(rp.sum.land >= 0) || !rp.pts || !rp.pts.length || !(rp.pts[0].length >= 11)) continue;
+    const F = VD.finder && VD.finder.F, r = t.r || (F && F.r0 && typeof vtCv !== 'undefined' && vtCv ? F.r0 / vtCv.width : 0), n = VD.plan[i + 1]; if (!(r > 0)) continue;
+    const next = n ? (n.steps.length ? n.steps[0].t : n.t) - (n.steps.length ? .4 : (n.a.air || 0) / 1000) : Infinity; for (const l of vwLands(p, next)) T.push(Object.assign(l, {p, rp, dots: t.dots, r, ask: l.spike && l.end - l.t >= VW_STAY})) }
+  if (!T.some(l => l.ask)) return 0;
+  // what's to be read, and beside it other landings of the clip to learn the looks from: those of the same tries first
+  const own = new Set(T.filter(l => l.ask).map(l => l.p)), Q = T.filter(l => l.ask).concat(T.filter(l => !l.ask && own.has(l.p)), T.filter(l => !l.ask && !own.has(l.p) && l.p.a.k == 1)), Z = []; let rd = null;
+  if (!VD.rd && typeof vfPics === 'function') try { rd = VD.rd = await vfPics(true) } catch (e) {}
+  try { for (let i = 0; i < Q.length && (Q[i].ask || Z.length < VW_MOST); i++) { const l = Q[i], N = [], b = Math.min(l.end - .05, l.t + .6, l.dots[l.dots.length - 1].t); if (prog) prog(i, Math.min(Q.length, VW_MOST)); if (b - l.t < .19) continue;
+    for (const f of [0, .5, 1]) { const at = l.t + .12 + f * (b - l.t - .12), d = l.dots.reduce((m, q) => !m || Math.abs(q.t - at) < Math.abs(m.t - at) ? q : m, null); if (!d || Math.abs(d.t - at) > .04 || N.some(q => Math.abs(q.t - d.t) < .03)) continue;
+      const ms = l.rp.sum.land + (d.t - l.p.h) * 1000, A = vsAxesAt(l.rp, ms); if (!A) continue; const g = await vwGrab(v, d.t + .3 / Math.max(30, VD.fps || 30), {x: d.x, y: d.y, r: l.r}); if (!live()) return 0; if (g) N.push({t: d.t, g, A: vwAxes(A.X, A.Z), c: vwCircle(g.px, g.w, g.h, g.x, g.y, g.r)}) }
+    if (N.length < 2) continue; const R = N.map(q => q.c.r / q.g.W).sort((x, y) => x - y), m = R[R.length >> 1];
+    Z.push({l, F: N.map(q => { const c = Math.abs(q.c.r / q.g.W / m - 1) > .12 ? {x: q.c.x, y: q.c.y, r: m * q.g.W} : q.c; return vwWindow(q.g.px, q.g.w, q.g.h, c, q.g.x0, q.g.y0, q.g.W, q.g.H, q.A, q.t) })}) } } finally { if (rd) rd.close() }
+  if (!Z.some(z => z.l.ask)) return 0; const W = await vwLearn(Z, pause); if (!W) return 0; const by = new Map();
+  for (const z of Z) { if (!z.l.ask) continue;
+    // the camera's heading, where another landing of the try, in a cup, tells it
+    const o = Z.filter(q => q !== z && q.l.p === z.l.p && q.view && q.view.s[0] === 'c' && q.view.v > 2).sort((a, b) => b.view.v - a.view.v)[0], r = await vwRead(z, Object.assign({}, W, {th: o ? [o.view.th, .35] : null}), null, pause); if (!live()) return 0; if (!r) continue;
+    M.n++; M.of.push([z.l.p.a.id, z.l.i, r.seat, +r.v.toFixed(2), +Math.min(9, r.lead).toFixed(2), +r.votes.toFixed(2), +vwSide(z.F[z.F.length >> 1].A, r.R[0]).toFixed(2)]);
+    if (!/^edge/.test(r.seat) || r.v < VW_LEAST || r.votes < .6 || r.lead < VW_LEAD * (M.of[M.of.length - 1][6] < VW_SIDE ? 2 : 1)) continue;
+    M.birds++; const L = by.get(z.l.p) || []; L.push({i: z.l.i, r}); by.set(z.l.p, L) }
+  for (const [p, L] of by) { const w = vwWords(p.a, L.map(l => l.i)); if (!w) continue; const r = L[L.length - 1].r; p.a.seat = {seat: r.seat, margin: r.lead, n: L.length}; p.a.seatWords = w; VD.seats.set(vdSeatKey(p.a), {seat: p.a.seat, words: w}) }
+  return M.birds;
+}
+// a try's words with its Birds in them: {title, sub}. I: which of its earlier landings they are (stp), or -1 the last one
+function vwWords(a, I) {
+  const on = /^(?:from [^:]*: )?(?:big cup|small cup|base cup|spike|downspike|a cup|soft landing)\b/i, n = (a.stp ? a.stp.length : 0) + (a.k == 1 ? 1 : 0), birds = I.length > 1 ? I.length + ' Birds' : 'a Bird';
+  const put = s => { const P = s.split(' → '), at = P.map((w, i) => on.test(w) && !/[×⇄…]/.test(w) ? i : -1).filter(i => i >= 0); if (at.length !== n || /[×⇄…]/.test(s)) return null;
+    for (const i of I) { const j = at[i < 0 ? n - 1 : i]; if (j == null) return null; const w = P[j], pre = (/^from [^:]*: /i.exec(w) || [''])[0]; P[j] = pre + (/!$/.test(w) ? 'Bird!' : 'Bird') } return P.join(' → ') };
+  if (n === 1 && I.includes(-1) && a.k == 1) return {title: 'Bird!', sub: 'うぐいす (uguisu)'};
+  if (a.title.includes(' → ')) { const s = put(a.title); if (s) return {title: s, sub: a.sub} } if (a.sub.includes(' → ')) { const s = put(a.sub); if (s) return {title: a.title, sub: s} }
+  if (/^On the spike\b/.test(a.sub)) return {title: a.title, sub: a.sub.replace(/^On the spike/, 'A Bird')}; return {title: a.title, sub: (a.sub ? a.sub + ' · ' : '') + 'with ' + birds};
+}
+if (typeof module !== 'undefined' && module.exports) module.exports = {VW_SEAT, VW_PX, VW_BINS, vwAxes, vwCan, vwDraw, vwBin, vwCircle, vwWindow, vwLooks, vwWorth, vwBest, vwLearn, vwRead, vwWords, vwLands, vwSide};
 
 (async()=>{
  try{DATA=await vdData()}catch(e){DATA=null}
