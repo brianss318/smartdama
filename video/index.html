@@ -6,7 +6,7 @@
 <meta name="format-detection" content="telephone=no">
 <meta name="robots" content="noindex">
 <title>SmartDama video</title>
-<!-- The video page (page build 55, question 51). SmartDama's dashboard opens it with its tries in
+<!-- The video page (page build 56, question 51). SmartDama's dashboard opens it with its tries in
      the link (after the #, so they never leave the phone). It's on HTTPS so it can offer the phone's share
      sheet: Save Video, TikTok, Messages. The video is made here, on the phone, with video_core.js. -->
 <style>
@@ -673,7 +673,9 @@ async function vdStill(tok){
  for(const ms of[120,300,700])setTimeout(()=>{if(tok===VD.tok&&v.paused&&Math.abs(v.currentTime-at)<.001)vdDraw(g,vdTr(at),true)},ms);
 }
 function vdReplan(){
- for(const a of VD.atts){const q=VD.seats.get(vdSeatKey(a));if(q){a.seat=q.seat;if(q.words&&(!q.of||q.of===a.title+'|'+a.sub))a.seatWords=q.words}}   // page build 65 (video page 55: until Ishi's own words are new ones: it has the Bird itself then)
+ // page build 65. The video's words hold as long as Ishi's are the ones they were made from. Once those are new, Ishi has the Bird itself, and the video's are let go
+ // for good (video page 56): Ishi's old words come back with Undo, and the Bird came back with them
+ let had=0;for(const a of VD.atts){const k=vdSeatKey(a),q=VD.seats.get(k);if(!q)continue;if(q.of&&q.of!==a.title+'|'+a.sub){VD.seats.delete(k);had=1;continue}a.seat=q.seat;if(q.words)a.seatWords=q.words}if(had)vdSeatSave();
  VD.plan=vdPlan(VD.atts,VD.B,VD.dur);
  $('vd-list').innerHTML=VD.plan.map(p=>`<li><span>${vdClock(Math.max(0,vdTv(p.t)))}</span><b>${esc(p.T.title)}${p.a.v||p.a.seatWords?VD_VMARK:VD.chk.has(vdSeatKey(p.a))?VD_TICK:''}</b></li>`).join('');
 }
@@ -854,7 +856,7 @@ async function vdEnhance(){
    const look=async id=>{const j=VD.plan.findIndex(p=>p.a.id===id),p=VD.plan[j];if(!p)return null;
     vdSay('Looking again…','');try{return vtSays(await vdSecondLook(tok,p,Math.max(vdEnhWindow(j)[1],p.h+.5)))}catch(e){return null}};
    for(let i=ch.length-1;i>=0;i--){const s=VD.sees&&!strange&&vdPlaceStrong()?await look(ch[i].id):null;if(tok!==VD.tok)return;
-    if(s!==(ch[i].k===4?'off':'stay'))ch.splice(i,1)}
+    if(s!==(ch[i].k===4?'off':'stay')){SEEN.delete(ch[i].id);ch.splice(i,1)}}      // (video page 56: and it isn't one that the video agrees with)
    if(VD.sees){
     for(const p of ask){const s=await look(p.a.id);if(tok!==VD.tok)return;if(s==='stay'){VD.chk.add(vdSeatKey(p.a));SEEN.add(p.a.id)}}
     for(const p of VD.plan){const t=aft(p.a.id);if(p.a.k!=4||t.n<4||t.on>.2*t.n||VD.chk.has(vdSeatKey(p.a))||ch.some(c=>c.id===p.a.id))continue;
