@@ -6,7 +6,7 @@
 <meta name="format-detection" content="telephone=no">
 <meta name="robots" content="noindex">
 <title>SmartDama video</title>
-<!-- The video page (page build 56, question 51). SmartDama's dashboard opens it with its tries in
+<!-- The video page (page build 57, question 51). SmartDama's dashboard opens it with its tries in
      the link (after the #, so they never leave the phone). It's on HTTPS so it can offer the phone's share
      sheet: Save Video, TikTok, Messages. The video is made here, on the phone, with video_core.js. -->
 <style>
@@ -2525,13 +2525,18 @@ function vtAlign(rep, hit) {
 // taken out evenly. L: the landings before the last toss, [{t: replay ms, cup: 0 to 3, air: ms in the air, if known}].
 // Returns the replay with them in it, first: the replay ms its first toss began, and tosses: each earlier one's [start, end] (or the
 // replay as it was).
-const VT_REST = [[59.8, 117], [-60.3, 117], [0, -25.9], [0, 161.3], [33.7, 168.2], [-34.2, 166.8]];   // the tama's centre in each cup, on the spike and (video page 55) in a Bird, on the big cup's edge and on the small one's: mm along the ken's X and Z
+const VT_REST = [[59.8, 117], [-60.3, 117], [0, -25.9], [0, 161.3], [33.7, 168.2], [-34.2, 166.8],   // the tama's centre in each cup, on the spike and (video page 55) in a Bird, on the big cup's edge and on the small one's: mm along the ken's X and Z
+  [0, 142.7, 36], [0, 95.1, 38.4], [0, 142.7, -36], [0, 95.1, -38.4]];   // (app page 84) and between the cups, with Y: a frying pan, a body catch, and the two again on the ken's other flat side
+// where that is, from the ken's zero, with the ken as it lies at the replay's point p
+const vtSeat = (p, c) => { const R = VT_REST[c], y = R[2] || 0; return [0, 1, 2].map(i => (R[0] * p[5 + i] + R[1] * p[8 + i] + y * (p[8 + (i + 1) % 3] * p[5 + (i + 2) % 3] - p[8 + (i + 2) % 3] * p[5 + (i + 1) % 3]) / 100) / 100) };
+const vtRests = c => c >= 0 && c <= 4 || c === 6 || c === 7;
+// a Bird is one word for two places: it rests against the spike, so on the side of the ken that's up; and so are a frying pan and a body catch: on the flat side that's up. p: as it landed
+const vtSide = (c, p) => c === 4 && p[7] < 0 ? 5 : (c === 6 || c === 7) && p[8] * p[6] - p[9] * p[5] < 0 ? c + 2 : c;
 function vtChained(rep, L) {
   const S = rep.sum || {}, P = rep.pts; if (!P || P.length < 4 || !(P[0].length >= 11) || !(S.rel >= 0) || !(S.land > S.rel)) return rep;
-  const K = (L || []).filter(l => l.cup >= 0 && l.cup <= 4 && l.t > P[0][0] + 80 && l.t < S.rel - 40).sort((a, b) => a.t - b.t).map(l => Object.assign({}, l)); if (!K.length) return rep;
-  // (a Bird is one word for two places: it rests against the spike, so on the side of the ken that's up)
-  for (const l of K) if (l.cup === 4) { const p = P.reduce((m, q) => Math.abs(q[0] - l.t - 100) < Math.abs(m[0] - l.t - 100) ? q : m); if (p[7] < 0) l.cup = 5 }
-  const Q = P.map(p => p.slice()), rest = (p, c) => [0, 1, 2].map(i => (VT_REST[c][0] * p[5 + i] + VT_REST[c][1] * p[8 + i]) / 100);
+  const K = (L || []).filter(l => vtRests(l.cup) && l.t > P[0][0] + 80 && l.t < S.rel - 40).sort((a, b) => a.t - b.t).map(l => Object.assign({}, l)); if (!K.length) return rep;
+  for (const l of K) if (l.cup >= 4) l.cup = vtSide(l.cup, P.reduce((m, q) => Math.abs(q[0] - l.t - 100) < Math.abs(m[0] - l.t - 100) ? q : m));
+  const Q = P.map(p => p.slice()), rest = vtSeat;
   // where the toss that ended at t began: its time in the air, or back over the points in the air (a slip of 60 ms in them is the same toss)
   const began = l => {
     if (l.air > 0) return l.t - l.air;
@@ -2569,9 +2574,9 @@ function vtPlumb(rep, end) {
   return Object.assign({}, rep, {pts: Q, plumb: Math.round(Math.acos(Math.max(-1, Math.min(1, -v0[2] / l0))) * 180 / Math.PI)});
 }
 // the replay as the whole trick: hanging straight, then every toss and landing (L, as vtChained's)
-function vtWhole(rep, L) { const K = (L || []).filter(l => l.cup >= 0 && l.cup <= 4 && l.t < (rep.sum || {}).rel - 40).sort((a, b) => a.t - b.t); return vtChained(vtPlumb(rep, K.length ? K[0].t : null), L) }
+function vtWhole(rep, L) { const K = (L || []).filter(l => vtRests(l.cup) && l.t < (rep.sum || {}).rel - 40).sort((a, b) => a.t - b.t); return vtChained(vtPlumb(rep, K.length ? K[0].t : null), L) }
 // a try's landings before its last toss, on the replay's clock, from its card's steps (p.steps: clip s, words); k0: clip s at replay 0
-const VT_CUPS = ['big cup', 'small cup', 'base cup', 'spike', 'bird'];
+const VT_CUPS = ['big cup', 'small cup', 'base cup', 'spike', 'bird', '', 'frying pan', 'body catch'];
 const vtLands = (p, k0) => (p.steps || []).map(s => ({t: (s.t - k0) * 1000, cup: VT_CUPS.indexOf(s.w.split(',')[0].toLowerCase()), air: s.air || 0}));
 // the frames to read: about VT_READ_FLY a second over the flight and VT_FLY_AROUND either side, VT_READ_ELSE elsewhere
 // (each a whole frame of the clip). A frame is shown from k/fps to (k+1)/fps: it's read at its middle and timed at its
@@ -4443,7 +4448,7 @@ if (typeof module !== 'undefined') module.exports = {vqSpots, vqShift, vqFrame, 
 //     best drawings have the ken (vwLearn). A hand round the handle costs little: any part of the ken may be covered;
 //  3. a drawing is worth as much as the colours inside its outline are the ken's rather than the room's, and, where the ken stands in front of the
 //     tama, the ken's rather than the tama's. So the tip of the spike before the tama speaks for a Bird.
-// On 130 filmed landings the place was right in 123 of all six (three cups, the spike, two edges). Plain JS, for the page and for Node.
+// On 130 filmed landings the place was right in 122 of all six (three cups, the spike, two edges). Plain JS, for the page and for Node.
 'use strict';
 const VW_R = 31, VW_ZA = 117, VW_KL = 164;             // mm: the tama's radius; the cross-piece's middle and the spike's tip, up the ken from the base cup's rim
 const VW_HAN = [[0, 19], [9, 19], [10, 17.4], [29, 16.87], [49.5, 17.67], [52, 17.47], [58, 15.1], [72, 11.15], [80.5, 9.18], [89.5, 7.8], [105.5, 6.19], [117, 5.5]];   // the handle's radius up it
@@ -4897,7 +4902,7 @@ const vpCan = () => !!(!VD.slow && !VDH.demo && VD.B0 != null && VD.atts && type
 // How sure is sure. Of 403 cuts, 12 s long, of 37 filmed clips, 275 came out worth this much and this far ahead of any other moment (more than half a second away; and by 8 of any nearer
 // one), of 335 cuts of 8 s 128, and not one of those was wrong. But where a clip's date is off (cut at its start, or from another phone) its own moment isn't among those looked at, and a
 // try made the same way can fit: 10 of 322. So a place from here is never strong: it shows the tries, and changes nothing at Ishi
-const VP_LATE = 10;                                    // a picture is filmed this long after its time says, by the log (ms; the same in every clip, within 5)
+const VP_LATE = 10;                                    // the pictures and the log are this far apart: it's added to a start found from the motion (ms; the same in every clip, within 5)
 const VP_WORTH = 20, VP_LEAD = 20, vpSure = r => !!r && r.v >= VP_WORTH && r.lead >= VP_LEAD && r.near >= 8 && r.n >= 2;
 // the clip's side of it: VD.felt = {H: the helper with the log, the clip and the replays laid on it, w, h, f: the pictures' size, and each how manieth is looked at, lay: where each try's
 // replay fits (by vdSeatKey), done: the parts read}; null (and VD.felt.no says why) where that can't be
